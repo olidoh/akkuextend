@@ -1,0 +1,37 @@
+# AkkuExtend
+
+Android-App, die den Akku nur bis 80 % (einstellbar) laden lässt, damit er länger lebt.
+
+## Wie es funktioniert
+
+Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erkennt deshalb selbst, was auf dem Gerät geht:
+
+- **Mit Root** (Magisk, KernelSU): Die App sucht einen bekannten Ladeschalter im Kernel (`/sys/class/power_supply/...`)
+  und schaltet das Laden beim Limit ab. Unter dem Wert „Wieder laden ab“ (Standard 75 %) wird wieder geladen.
+  Auf Pixel-Geräten und Kerneln mit `charge_control_end_threshold` setzt die App stattdessen die Ladegrenze direkt im Kernel.
+  Mit **Testen** lässt sich prüfen, ob der gewählte Schalter auf dem Gerät wirkt.
+- **Ohne Root**: Beim Limit kommt eine Benachrichtigung mit Ton und Vibration („bitte abstecken“).
+  Außerdem zeigt die App, wo der eingebaute Akkuschutz des Herstellers zu finden ist
+  (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.
+
+Die Überwachung läuft als Vordergrunddienst mit einer dauerhaften, leisen Benachrichtigung und startet nach dem Neustart
+automatisch wieder. Wird das Ladelimit ausgeschaltet, gibt die App das Laden sofort wieder frei.
+
+## APK bekommen
+
+Jeder Push auf `main` baut über GitHub Actions eine APK und veröffentlicht sie unter **Releases**.
+Die APK auf dem Handy herunterladen und installieren (Installation aus unbekannten Quellen erlauben).
+
+Damit Updates sich über die alte Version installieren lassen, muss jede APK mit demselben Schlüssel signiert sein.
+Dafür zwei Repository-Secrets anlegen:
+
+- `SIGNING_KEYSTORE_BASE64`: der Keystore als Base64
+- `SIGNING_PASSWORD`: das Passwort (Schlüssel-Alias `akkuextend`)
+
+Ohne diese Secrets wird mit einem wechselnden Debug-Schlüssel signiert, und vor jedem Update muss die alte Version deinstalliert werden.
+
+## Technik
+
+Kotlin, Jetpack Compose (Material 3), Vordergrunddienst (`specialUse`), Root-Befehle über `su`.
+
+Lokal bauen: `./gradlew assembleDebug` (Android SDK nötig).

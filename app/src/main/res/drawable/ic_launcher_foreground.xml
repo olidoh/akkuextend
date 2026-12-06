@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Akku, zu 80 % gefüllt -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,26 L60,26 L60,31 L48,31 Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round"
+        android:pathData="M40,31 L68,31 L68,82 L40,82 Z" />
+    <path
+        android:fillColor="#FFA5D6A7"
+        android:pathData="M44,44 L64,44 L64,78 L44,78 Z" />
+</vector>
