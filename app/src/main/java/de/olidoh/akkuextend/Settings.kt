@@ -58,9 +58,37 @@ class Settings(context: Context) {
     val pausedByApp: StateFlow<Boolean> = _pausedByApp
     fun setPausedByApp(v: Boolean) { prefs.edit().putBoolean(KEY_PAUSED, v).apply(); _pausedByApp.value = v }
 
-    private val _plug = MutableStateFlow(
-        PlugConfig(
-            type = SmartPlug.type(prefs.getString(KEY_PLUG_TYPE, null)),
+    private val _plugs = MutableStateFlow(loadPlugs())
+    /** WLAN-Steckdosen an den verschiedenen Orten */
+    val plugs: StateFlow<List<PlugConfig>> = _plugs
+
+    fun savePlug(p: PlugConfig) {
+        val t = p.copy(
+            name = p.name.trim(), host = p.host.trim(), user = p.user.trim(), device = p.device.trim(),
+            onUrl = p.onUrl.trim(), offUrl = p.offUrl.trim(),
+        )
+        val list = _plugs.value
+        val i = list.indexOfFirst { it.id == t.id }
+        writePlugs(if (i < 0) list + t else list.toMutableList().also { it[i] = t })
+    }
+
+    fun deletePlug(id: String) {
+        writePlugs(_plugs.value.filterNot { it.id == id })
+        setPlugOff(id, false)
+    }
+
+    private fun writePlugs(list: List<PlugConfig>) {
+        prefs.edit().putString(KEY_PLUGS, PlugConfig.listToJson(list)).apply()
+        _plugs.value = list
+    }
+
+    private fun loadPlugs(): List<PlugConfig> {
+        prefs.getString(KEY_PLUGS, null)?.let { return PlugConfig.listFromJson(it) }
+        // Übernahme aus Version 0.1 mit nur einer Steckdose
+        val type = SmartPlug.type(prefs.getString(KEY_PLUG_TYPE, null)) ?: return emptyList()
+        val old = PlugConfig(
+            name = "Zuhause",
+            type = type,
             host = prefs.getString(KEY_PLUG_HOST, "").orEmpty(),
             user = prefs.getString(KEY_PLUG_USER, "").orEmpty(),
             password = prefs.getString(KEY_PLUG_PASSWORD, "").orEmpty(),
@@ -68,30 +96,23 @@ class Settings(context: Context) {
             onUrl = prefs.getString(KEY_PLUG_ON_URL, "").orEmpty(),
             offUrl = prefs.getString(KEY_PLUG_OFF_URL, "").orEmpty(),
         )
-    )
-    /** WLAN-Steckdose, an der das Ladegerät hängt */
-    val plug: StateFlow<PlugConfig> = _plug
-    fun setPlug(v: PlugConfig) {
-        val t = v.copy(host = v.host.trim(), user = v.user.trim(), device = v.device.trim(), onUrl = v.onUrl.trim(), offUrl = v.offUrl.trim())
-        prefs.edit()
-            .putString(KEY_PLUG_TYPE, t.type?.name)
-            .putString(KEY_PLUG_HOST, t.host)
-            .putString(KEY_PLUG_USER, t.user)
-            .putString(KEY_PLUG_PASSWORD, t.password)
-            .putString(KEY_PLUG_DEVICE, t.device)
-            .putString(KEY_PLUG_ON_URL, t.onUrl)
-            .putString(KEY_PLUG_OFF_URL, t.offUrl)
-            .apply()
-        _plug.value = t
+        prefs.edit().putString(KEY_PLUGS, PlugConfig.listToJson(listOf(old))).apply()
+        return listOf(old)
     }
 
-    private val _plugOffByApp = MutableStateFlow(prefs.getBoolean(KEY_PLUG_OFF, false))
-    /** Die App hat die Steckdose ausgeschaltet und schaltet sie beim Wiedereinschaltwert wieder ein */
-    val plugOffByApp: StateFlow<Boolean> = _plugOffByApp
-    fun setPlugOffByApp(v: Boolean) { prefs.edit().putBoolean(KEY_PLUG_OFF, v).apply(); _plugOffByApp.value = v }
+    private val _offPlugs = MutableStateFlow(prefs.getStringSet(KEY_OFF_PLUGS, emptySet()).orEmpty())
+    /** Steckdosen (IDs), die die App ausgeschaltet hat und beim Wiedereinschaltwert wieder einschaltet */
+    val offPlugs: StateFlow<Set<String>> = _offPlugs
+    fun setPlugOff(id: String, off: Boolean) {
+        val v = if (off) _offPlugs.value + id else _offPlugs.value - id
+        prefs.edit().putStringSet(KEY_OFF_PLUGS, v).apply()
+        _offPlugs.value = v
+    }
 
     companion object {
         const val MIN_LIMIT = 50
+        private const val KEY_PLUGS = "plugs"
+        private const val KEY_OFF_PLUGS = "off_plugs"
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"
         private const val KEY_PLUG_USER = "plug_user"
@@ -99,7 +120,6 @@ class Settings(context: Context) {
         private const val KEY_PLUG_DEVICE = "plug_device"
         private const val KEY_PLUG_ON_URL = "plug_on_url"
         private const val KEY_PLUG_OFF_URL = "plug_off_url"
-        private const val KEY_PLUG_OFF = "plug_off_by_app"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_LIMIT = "limit"
         private const val KEY_RESUME = "resume"

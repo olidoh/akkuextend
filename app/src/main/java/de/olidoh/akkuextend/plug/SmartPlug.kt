@@ -3,15 +3,19 @@ package de.olidoh.akkuextend.plug
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
-import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /** Einstellungen einer WLAN-Steckdose. Welche Felder genutzt werden, hängt vom [type] ab. */
 data class PlugConfig(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    /** Frei wählbarer Name, z. B. „Zuhause“ */
+    val name: String = "",
     val type: SmartPlug.Type? = null,
     /** IP-Adresse oder Name, bei Home Assistant die Adresse inkl. Port */
     val host: String = "",
@@ -23,7 +27,41 @@ data class PlugConfig(
     /** Nur „Eigene URL“ */
     val onUrl: String = "",
     val offUrl: String = "",
+    /** Geräte-ID (MAC), beim ersten Kontakt gelernt. Schützt davor, in einem fremden Netz ein anderes Gerät mit derselben IP zu schalten. */
+    val mac: String = "",
 ) {
+    val title: String get() = name.ifBlank { type?.label ?: "Steckdose" }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("name", name).put("type", type?.name ?: "")
+        .put("host", host).put("user", user).put("password", password).put("device", device)
+        .put("onUrl", onUrl).put("offUrl", offUrl).put("mac", mac)
+
+    companion object {
+        fun fromJson(o: JSONObject) = PlugConfig(
+            id = o.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+            name = o.optString("name"),
+            type = SmartPlug.type(o.optString("type")),
+            host = o.optString("host"),
+            user = o.optString("user"),
+            password = o.optString("password"),
+            device = o.optString("device"),
+            onUrl = o.optString("onUrl"),
+            offUrl = o.optString("offUrl"),
+            mac = o.optString("mac"),
+        )
+
+        fun listToJson(list: List<PlugConfig>): String = JSONArray().apply { list.forEach { put(it.toJson()) } }.toString()
+
+        fun listFromJson(json: String?): List<PlugConfig> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val a = JSONArray(json)
+                (0 until a.length()).map { fromJson(a.getJSONObject(it)) }
+            }.getOrDefault(emptyList())
+        }
+    }
+
     val isComplete: Boolean
         get() = when (type) {
             null -> false
@@ -92,6 +130,36 @@ object SmartPlug {
         }
     }
 
+    sealed interface Identity {
+        /** Gerät antwortet und hat diese MAC */
+        data class Mac(val mac: String) : Identity
+        /** Dieser Typ hat keine abfragbare Geräte-ID (Anmeldung bzw. AIN reichen als Schutz) */
+        data object NotSupported : Identity
+        data object Unreachable : Identity
+    }
+
+    /** Fragt die Geräte-ID (MAC) ab, wo das geht. */
+    suspend fun identify(cfg: PlugConfig): Identity = withContext(Dispatchers.IO) {
+        if (!cfg.isComplete) return@withContext Identity.Unreachable
+        try {
+            val (url, auth) = when (cfg.type) {
+                Type.SHELLY_GEN1, Type.SHELLY_GEN2 -> base(cfg) + "/shelly" to null
+                Type.TASMOTA -> {
+                    val a = if (cfg.password.isNotBlank()) "&user=${enc(cfg.user.ifBlank { "admin" })}&password=${enc(cfg.password)}" else ""
+                    base(cfg) + "/cm?cmnd=Status%205$a" to null
+                }
+                Type.MYSTROM -> base(cfg) + "/info" to null
+                else -> return@withContext Identity.NotSupported
+            }
+            val r = get(url, auth)
+            if (r.code !in 200..299) return@withContext Identity.Unreachable
+            val mac = Regex("\"mac\"\\s*:\\s*\"([0-9A-Fa-f:]+)\"", RegexOption.IGNORE_CASE).find(r.body)?.groupValues?.get(1)
+            if (mac == null) Identity.Unreachable else Identity.Mac(mac.replace(":", "").uppercase())
+        } catch (e: Exception) {
+            Identity.Unreachable
+        }
+    }
+
     private fun check(r: HttpResult): Result = when {
         r.code == 401 || r.code == 403 -> Result.Error("Zugriff verweigert (${r.code}). Bitte Benutzer, Passwort oder Token prüfen.")
         r.code !in 200..299 -> Result.Error("Die Steckdose antwortet mit Fehler ${r.code}.")
@@ -133,7 +201,7 @@ object SmartPlug {
 
     /** PBKDF2-HMAC-SHA256 mit 32 Byte Ergebnis (ein Block). Schlüssel darf beliebige Bytes enthalten. */
     private fun pbkdf2(key: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
         var u = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
         val out = u.copyOf()
         repeat(iterations - 1) {

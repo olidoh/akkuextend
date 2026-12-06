@@ -25,7 +25,16 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   | Home Assistant | `POST /api/services/<domain>/turn_on\|turn_off` mit Token; damit auch Tapo, Tuya, Meross usw. |
   | Eigene URL | je eine frei wählbare GET-Adresse für Ein und Aus (Webhooks, andere Geräte) |
 
-  Ist die Steckdose nicht erreichbar, kommt die Erinnerung zum Abstecken.
+  **Mehrere Orte:** Es lassen sich beliebig viele Steckdosen anlegen (Zuhause, Büro …). Beim Limit probiert die App
+  die erreichbaren durch. Bei Shelly, Tasmota und myStrom prüft sie vorher die Geräte-ID (MAC), damit in einem
+  fremden Netz nie ein anderes Gerät mit derselben IP geschaltet wird. Nach dem Ausschalten prüft sie, ob das Handy
+  wirklich nicht mehr am Strom hängt, sonst schaltet sie die Steckdose sofort wieder ein. Ausgeschaltete Steckdosen
+  werden wieder eingeschaltet, sobald der Akku unter „Wieder laden ab“ liegt und die Steckdose erreichbar ist
+  (auch direkt beim Wechsel ins WLAN).
+
+  Ist keine passende Steckdose erreichbar, kommt die Erinnerung zum Abstecken.
+
+  Achtung beim Kauf: Steckdosen mit „Matter“ oder „Tuya“ ohne Tasmota lassen sich nur über Home Assistant schalten.
 - **Ohne Root und ohne Steckdose**: Beim Limit kommt eine Benachrichtigung mit Ton und Vibration („bitte abstecken“).
   Außerdem zeigt die App, wo der eingebaute Akkuschutz des Herstellers zu finden ist
   (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.

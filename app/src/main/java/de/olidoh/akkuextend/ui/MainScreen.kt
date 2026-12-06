@@ -54,10 +54,11 @@ fun MainScreen() {
     val alarm by s.alarm.collectAsStateWithLifecycle()
     val paused by s.pausedByApp.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val plug by s.plug.collectAsStateWithLifecycle()
-    val plugOff by s.plugOffByApp.collectAsStateWithLifecycle()
+    val plugs by s.plugs.collectAsStateWithLifecycle()
+    val offPlugs by s.offPlugs.collectAsStateWithLifecycle()
     val node = if (rootGranted) ChargeNodes.byId(nodeId) else null
-    val plugActive = node == null && plug.isComplete
+    val plugActive = node == null && plugs.any { it.isComplete }
+    val plugOff = plugs.any { it.id in offPlugs }
 
     // Akkustand live mitlesen, solange die App offen ist
     DisposableEffect(Unit) {
@@ -85,8 +86,8 @@ fun MainScreen() {
         else {
             ChargeService.stop(ctx)
             if (node != null) c.scope.launch { if (c.charge.restore(node)) s.setPausedByApp(false) }
-            if (plug.isComplete && plugOff) c.scope.launch {
-                if (SmartPlug.set(plug, on = true) == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
+            plugs.filter { it.id in offPlugs }.forEach { p ->
+                c.scope.launch { if (SmartPlug.set(p, on = true) == SmartPlug.Result.Ok) s.setPlugOff(p.id, false) }
             }
         }
     }
@@ -143,7 +144,7 @@ fun MainScreen() {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BatteryCard(battery, limit, enabled, (paused && node != null) || (plugOff && plugActive))
+            BatteryCard(battery, limit, enabled, paused && node != null)
 
             SettingsCard("Ladelimit", Icons.Filled.BatteryChargingFull) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +181,7 @@ fun MainScreen() {
                 if (node != null) {
                     Text("Mit Root: Die App schaltet das Laden bei $limit % ab.", style = MaterialTheme.typography.bodyLarge)
                 } else if (plugActive) {
-                    Text("WLAN-Steckdose: Die App schaltet sie bei $limit % aus und bei $resume % wieder ein.", style = MaterialTheme.typography.bodyLarge)
+                    Text("WLAN-Steckdose: Die App schaltet die Steckdose am aktuellen Ort bei $limit % aus und bei $resume % wieder ein.", style = MaterialTheme.typography.bodyLarge)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Erinnern, falls die Steckdose nicht erreichbar ist", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(checked = alarm, onCheckedChange = s::setAlarm)
@@ -220,7 +221,7 @@ fun MainScreen() {
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
 
-            PlugCard(plug, rootActive = node != null)
+            PlugsCard(plugs, offPlugs, rootActive = node != null)
 
             SettingsCard("Akkuschutz des Systems", Icons.Filled.Shield) {
                 Text(systemChargeTip(), style = MaterialTheme.typography.bodyMedium)
@@ -253,9 +254,63 @@ fun MainScreen() {
 }
 
 @Composable
-private fun PlugCard(saved: PlugConfig, rootActive: Boolean) {
-    val c = LocalContext.current.container
-    val s = c.settings
+private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive: Boolean) {
+    val s = LocalContext.current.container.settings
+    var editing by remember { mutableStateOf<PlugConfig?>(null) }
+
+    SettingsCard("WLAN-Steckdosen", Icons.Filled.Power) {
+        Text(
+            "Steckt das Ladegerät in einer WLAN-Steckdose, schaltet AkkuExtend sie beim Limit aus und beim " +
+                "Wiedereinschaltwert wieder ein. Ohne Root und ohne Cloud. Für jeden Ort (Zuhause, Büro …) eine Steckdose " +
+                "anlegen: Die App nimmt automatisch die, die gerade im WLAN erreichbar ist und an der das Handy hängt.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (rootActive) {
+            Text("Hinweis: Solange ein Root-Ladeschalter gewählt ist, werden die Steckdosen nicht benutzt.", style = MaterialTheme.typography.bodySmall)
+        }
+        val current = editing
+        if (current != null) {
+            PlugEditor(
+                saved = current,
+                isNew = plugs.none { it.id == current.id },
+                onSave = { s.savePlug(it); editing = null },
+                onDelete = { s.deletePlug(current.id); editing = null },
+                onClose = { editing = null },
+            )
+        } else {
+            plugs.forEach { p ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { editing = p }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            listOfNotNull(
+                                p.type?.label,
+                                p.host.takeIf { it.isNotBlank() },
+                                "jetzt aus (von der App)".takeIf { p.id in offPlugs },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.Filled.Edit, "Bearbeiten")
+                }
+            }
+            OutlinedButton(onClick = { editing = PlugConfig(name = if (plugs.isEmpty()) "Zuhause" else "") }) {
+                Icon(Icons.Filled.Add, null)
+                Spacer(Modifier.width(4.dp))
+                Text("Steckdose hinzufügen")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlugEditor(saved: PlugConfig, isNew: Boolean, onSave: (PlugConfig) -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
+    val s = LocalContext.current.container.settings
     val scope = rememberCoroutineScope()
     var draft by remember(saved) { mutableStateOf(saved) }
     var busy by remember { mutableStateOf(false) }
@@ -263,44 +318,28 @@ private fun PlugCard(saved: PlugConfig, rootActive: Boolean) {
     val type = draft.type
 
     fun switch(on: Boolean) {
-        s.setPlug(draft)
         busy = true
         message = null
         scope.launch {
+            val id = SmartPlug.identify(draft)
+            if (id is SmartPlug.Identity.Mac) draft = draft.copy(mac = id.mac)
             val r = SmartPlug.set(draft, on)
             message = when (r) {
                 SmartPlug.Result.Ok -> if (on) "Steckdose ist an." else "Steckdose ist aus. Zum Weiterladen wieder einschalten."
                 is SmartPlug.Result.Error -> r.message
             }
-            if (on && r == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
+            if (on && r == SmartPlug.Result.Ok) s.setPlugOff(draft.id, false)
             busy = false
         }
     }
 
-    SettingsCard("WLAN-Steckdose", Icons.Filled.Power) {
-        Text(
-            "Steckt das Ladegerät in einer WLAN-Steckdose, schaltet AkkuExtend sie beim Limit aus und beim " +
-                "Wiedereinschaltwert wieder ein. Das klappt ohne Root, direkt im Heimnetz ohne Cloud.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (rootActive) {
-            Text("Hinweis: Solange ein Root-Ladeschalter gewählt ist, wird die Steckdose nicht benutzt.", style = MaterialTheme.typography.bodySmall)
-        }
-        val choices: List<SmartPlug.Type?> = listOf(null) + SmartPlug.Type.entries
-        choices.forEach { t ->
-            Row(
-                Modifier.fillMaxWidth().clickable {
-                    draft = draft.copy(type = t)
-                    if (t == null) s.setPlug(draft)
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = type == t, onClick = {
-                    draft = draft.copy(type = t)
-                    if (t == null) s.setPlug(draft)
-                })
-                Text(t?.label ?: "Keine", style = MaterialTheme.typography.bodyMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Field("Name, z. B. Zuhause oder Büro", draft.name) { draft = draft.copy(name = it) }
+        Text("Typ", style = MaterialTheme.typography.titleSmall)
+        SmartPlug.Type.entries.forEach { t ->
+            Row(Modifier.fillMaxWidth().clickable { draft = draft.copy(type = t) }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = type == t, onClick = { draft = draft.copy(type = t) })
+                Text(t.label, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (type != null) {
@@ -336,9 +375,6 @@ private fun PlugCard(saved: PlugConfig, rootActive: Boolean) {
                 SmartPlug.Type.HOME_ASSISTANT -> Field("Zugriffstoken", draft.password, secret = true) { draft = draft.copy(password = it) }
                 else -> {}
             }
-            if (draft != saved) {
-                Button(onClick = { s.setPlug(draft) }) { Text("Speichern") }
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(enabled = !busy && draft.isComplete, onClick = { switch(false) }) { Text("Aus testen") }
                 OutlinedButton(enabled = !busy && draft.isComplete, onClick = { switch(true) }) { Text("Ein") }
@@ -351,6 +387,15 @@ private fun PlugCard(saved: PlugConfig, rootActive: Boolean) {
             )
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = draft.isComplete, onClick = {
+                // Neue Adresse oder neuer Typ: Geräte-ID neu lernen
+                val changed = draft.type != saved.type || draft.host.trim() != saved.host.trim()
+                onSave(if (changed && draft.mac == saved.mac) draft.copy(mac = "") else draft)
+            }) { Text("Speichern") }
+            OutlinedButton(onClick = onClose) { Text("Abbrechen") }
+            if (!isNew) TextButton(onClick = onDelete) { Text("Löschen") }
+        }
     }
 }
 
