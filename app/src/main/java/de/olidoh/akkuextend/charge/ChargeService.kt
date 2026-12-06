@@ -18,6 +18,7 @@ import de.olidoh.akkuextend.AkkuApp
 import de.olidoh.akkuextend.MainActivity
 import de.olidoh.akkuextend.R
 import de.olidoh.akkuextend.container
+import de.olidoh.akkuextend.plug.PlugConfig
 import de.olidoh.akkuextend.plug.SmartPlug
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,7 @@ class ChargeService : Service() {
     private var alarmShown = false
     private var lastText: String? = null
     /** Steckdose, die die App gerade benutzt */
-    private var activePlug: Pair<SmartPlug.Type, String>? = null
+    private var activePlug: PlugConfig? = null
     private var plugAttemptAt = 0L
     private var plugAttemptWanted: Boolean? = null
     private var plugError: String? = null
@@ -75,8 +76,8 @@ class ChargeService : Service() {
             val s = c.settings
             combine(
                 combine(s.limit, s.resume, s.nodeId, s.rootGranted, s.alarm) { _, _, _, _, _ -> },
-                s.plugType, s.plugHost,
-            ) { _, _, _ -> }.collect { evaluate() }
+                s.plug,
+            ) { _, _ -> }.collect { evaluate() }
         }
     }
 
@@ -99,7 +100,7 @@ class ChargeService : Service() {
         }
         val plug = activePlug
         if (plug != null && app.settings.plugOffByApp.value) app.scope.launch {
-            if (SmartPlug.set(plug.first, plug.second, on = true) == SmartPlug.Result.Ok) app.settings.setPlugOffByApp(false)
+            if (SmartPlug.set(plug, on = true) == SmartPlug.Result.Ok) app.settings.setPlugOffByApp(false)
         }
         getSystemService(NotificationManager::class.java).cancel(ALARM_ID)
         super.onDestroy()
@@ -127,11 +128,10 @@ class ChargeService : Service() {
         activeNode = wanted
 
         // Steckdose nur ohne Root-Schalter
-        val plugType = SmartPlug.type(s.plugType.value)
-        val wantedPlug = if (wanted == null && plugType != null && s.plugHost.value.isNotBlank()) plugType to s.plugHost.value else null
+        val wantedPlug = s.plug.value.takeIf { wanted == null && it.isComplete }
         val oldPlug = activePlug
         if (oldPlug != null && oldPlug != wantedPlug && s.plugOffByApp.value) {
-            if (SmartPlug.set(oldPlug.first, oldPlug.second, on = true) == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
+            if (SmartPlug.set(oldPlug, on = true) == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
         }
         if (oldPlug != wantedPlug) { plugAttemptWanted = null; plugError = null }
         activePlug = wantedPlug
@@ -179,7 +179,7 @@ class ChargeService : Service() {
     }
 
     /** WLAN-Steckdose beim Limit aus- und beim Wiedereinschaltwert wieder einschalten. */
-    private suspend fun plugStep(plug: Pair<SmartPlug.Type, String>, state: BatteryState, limit: Int, resume: Int): String {
+    private suspend fun plugStep(plug: PlugConfig, state: BatteryState, limit: Int, resume: Int): String {
         val s = c.settings
         val off = s.plugOffByApp.value
         val wantOff = when {
@@ -193,7 +193,7 @@ class ChargeService : Service() {
             if (plugAttemptWanted != wantOff || now - plugAttemptAt > RETRY_MS) {
                 plugAttemptWanted = wantOff
                 plugAttemptAt = now
-                when (val r = SmartPlug.set(plug.first, plug.second, on = !wantOff)) {
+                when (val r = SmartPlug.set(plug, on = !wantOff)) {
                     SmartPlug.Result.Ok -> { s.setPlugOffByApp(wantOff); plugError = null }
                     is SmartPlug.Result.Error -> plugError = r.message
                 }

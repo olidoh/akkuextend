@@ -1,20 +1,55 @@
 package de.olidoh.akkuextend.plug
 
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/** Einstellungen einer WLAN-Steckdose. Welche Felder genutzt werden, hängt vom [type] ab. */
+data class PlugConfig(
+    val type: SmartPlug.Type? = null,
+    /** IP-Adresse oder Name, bei Home Assistant die Adresse inkl. Port */
+    val host: String = "",
+    val user: String = "",
+    /** Passwort, bei Home Assistant der Zugriffstoken */
+    val password: String = "",
+    /** Kanal (Shelly), AIN (FRITZ!DECT), Entität (Home Assistant), Schalter-ID (ESPHome) */
+    val device: String = "",
+    /** Nur „Eigene URL“ */
+    val onUrl: String = "",
+    val offUrl: String = "",
+) {
+    val isComplete: Boolean
+        get() = when (type) {
+            null -> false
+            SmartPlug.Type.CUSTOM -> onUrl.isNotBlank() && offUrl.isNotBlank()
+            SmartPlug.Type.FRITZ -> host.isNotBlank() && device.isNotBlank() && password.isNotBlank()
+            SmartPlug.Type.HOME_ASSISTANT -> host.isNotBlank() && device.isNotBlank() && password.isNotBlank()
+            SmartPlug.Type.ESPHOME -> host.isNotBlank() && device.isNotBlank()
+            else -> host.isNotBlank()
+        }
+}
 
 /**
- * Schaltet eine WLAN-Steckdose direkt im Heimnetz über ihre lokale HTTP-Schnittstelle (ohne Cloud).
+ * Schaltet eine WLAN-Steckdose direkt im Heimnetz über ihre lokale Schnittstelle (ohne Cloud).
  * Das Ladegerät steckt in der Steckdose; aus = Laden gestoppt.
  */
 object SmartPlug {
 
-    enum class Type(val label: String) {
-        SHELLY_GEN1("Shelly (1. Generation, z. B. Plug S)"),
-        SHELLY_GEN2("Shelly Plus / Pro / Gen3 / Gen4"),
-        TASMOTA("Tasmota"),
+    enum class Type(val label: String, val hint: String) {
+        SHELLY_GEN1("Shelly Gen1 (z. B. Plug S)", "Benutzer und Passwort nur, wenn der Zugangsschutz an ist."),
+        SHELLY_GEN2("Shelly Plus / Pro / Gen3 / Gen4", "Zugangsschutz (Passwort) in der Shelly-Weboberfläche bitte aus lassen."),
+        TASMOTA("Tasmota (z. B. Nous, Delock, Gosund)", "Benutzer „admin“ und Passwort nur, wenn ein Web-Passwort gesetzt ist."),
+        MYSTROM("myStrom Switch", ""),
+        ESPHOME("ESPHome", "Braucht die Komponente „web_server“. Schalter-ID = Name des Schalters in Kleinbuchstaben mit _ (z. B. relay)."),
+        FRITZ("AVM FRITZ!DECT (über die FRITZ!Box)", "Adresse meist fritz.box. AIN steht in der FRITZ!Box unter Smart Home. Benutzer mit Smart-Home-Recht."),
+        HOME_ASSISTANT("Home Assistant", "Adresse z. B. 192.168.178.10:8123, Token unter Profil › Sicherheit › Langlebige Zugriffstoken, Entität z. B. switch.ladegeraet. Damit gehen auch Tapo, Tuya, Meross usw."),
+        CUSTOM("Eigene URL (HTTP GET)", "Für alles andere: je eine Adresse zum Ein- und Ausschalten, z. B. ein Webhook."),
     }
 
     fun type(id: String?): Type? = Type.entries.firstOrNull { it.name == id }
@@ -24,40 +59,132 @@ object SmartPlug {
         data class Error(val message: String) : Result
     }
 
+    private class HttpResult(val code: Int, val body: String)
+
     /** Steckdose ein- (true) oder ausschalten (false). */
-    suspend fun set(type: Type, host: String, on: Boolean): Result = withContext(Dispatchers.IO) {
-        val base = baseUrl(host) ?: return@withContext Result.Error("Bitte die IP-Adresse der Steckdose eintragen.")
-        val path = when (type) {
-            Type.SHELLY_GEN1 -> "/relay/0?turn=" + if (on) "on" else "off"
-            Type.SHELLY_GEN2 -> "/rpc/Switch.Set?id=0&on=" + if (on) "true" else "false"
-            Type.TASMOTA -> "/cm?cmnd=Power%20" + if (on) "On" else "Off"
-        }
+    suspend fun set(cfg: PlugConfig, on: Boolean): Result = withContext(Dispatchers.IO) {
+        val type = cfg.type ?: return@withContext Result.Error("Keine Steckdose gewählt.")
+        if (!cfg.isComplete) return@withContext Result.Error("Bitte die Angaben zur Steckdose vollständig eintragen.")
         try {
-            val conn = URL(base + path).openConnection() as HttpURLConnection
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
-            conn.useCaches = false
-            try {
-                val code = conn.responseCode
-                val body = runCatching { conn.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
-                when {
-                    code == 401 -> Result.Error("Die Steckdose verlangt ein Passwort. Bitte den Passwortschutz in ihrer Weboberfläche ausschalten.")
-                    code !in 200..299 -> Result.Error("Die Steckdose antwortet mit Fehler $code.")
-                    type == Type.TASMOTA && !body.contains(if (on) "ON" else "OFF", ignoreCase = true) ->
-                        Result.Error("Unerwartete Antwort: ${body.take(80)}")
-                    else -> Result.Ok
+            when (type) {
+                Type.SHELLY_GEN1 -> check(get(base(cfg) + "/relay/${channel(cfg)}?turn=" + onOff(on), cfg.basicAuth()))
+                Type.SHELLY_GEN2 -> check(get(base(cfg) + "/rpc/Switch.Set?id=${channel(cfg)}&on=$on", null))
+                Type.TASMOTA -> {
+                    val auth = if (cfg.password.isNotBlank()) "&user=${enc(cfg.user.ifBlank { "admin" })}&password=${enc(cfg.password)}" else ""
+                    val r = get(base(cfg) + "/cm?cmnd=Power%20" + (if (on) "On" else "Off") + auth, null)
+                    if (r.code in 200..299 && !r.body.contains(if (on) "\"ON\"" else "\"OFF\"", ignoreCase = true))
+                        Result.Error("Unerwartete Antwort von Tasmota: ${r.body.take(80)}")
+                    else check(r)
                 }
-            } finally {
-                conn.disconnect()
+                Type.MYSTROM -> check(get(base(cfg) + "/relay?state=" + (if (on) "1" else "0"), null))
+                Type.ESPHOME -> check(request(base(cfg) + "/switch/${cfg.device.trim()}/" + (if (on) "turn_on" else "turn_off"), "POST", null, null, null))
+                Type.FRITZ -> fritz(cfg, on)
+                Type.HOME_ASSISTANT -> {
+                    val domain = cfg.device.trim().substringBefore('.', "switch")
+                    val body = "{\"entity_id\":\"${cfg.device.trim().replace("\"", "")}\"}"
+                    check(request(base(cfg) + "/api/services/$domain/" + (if (on) "turn_on" else "turn_off"), "POST",
+                        "Bearer ${cfg.password.trim()}", "application/json", body))
+                }
+                Type.CUSTOM -> check(get((if (on) cfg.onUrl else cfg.offUrl).trim(), cfg.basicAuth()))
             }
         } catch (e: Exception) {
             Result.Error("Steckdose nicht erreichbar (${e.javaClass.simpleName}). Ist das Handy im selben WLAN?")
         }
     }
 
-    private fun baseUrl(host: String): String? {
-        val h = host.trim().removeSuffix("/")
-        if (h.isEmpty()) return null
+    private fun check(r: HttpResult): Result = when {
+        r.code == 401 || r.code == 403 -> Result.Error("Zugriff verweigert (${r.code}). Bitte Benutzer, Passwort oder Token prüfen.")
+        r.code !in 200..299 -> Result.Error("Die Steckdose antwortet mit Fehler ${r.code}.")
+        else -> Result.Ok
+    }
+
+    // --- FRITZ!Box (AHA-HTTP-Schnittstelle) ---
+
+    private fun fritz(cfg: PlugConfig, on: Boolean): Result {
+        val base = base(cfg)
+        val login = get("$base/login_sid.lua?version=2", null).body
+        val challenge = tag(login, "Challenge") ?: return Result.Error("Keine FRITZ!Box unter ${cfg.host} gefunden.")
+        val response = if (challenge.startsWith("2$")) pbkdf2Response(challenge, cfg.password) else md5Response(challenge, cfg.password)
+        val user = cfg.user.ifBlank { tag(login, "User") ?: "" }
+        val sidXml = get("$base/login_sid.lua?version=2&username=${enc(user)}&response=${enc(response)}", null).body
+        val sid = tag(sidXml, "SID")
+        if (sid == null || sid.all { it == '0' }) return Result.Error("Anmeldung an der FRITZ!Box fehlgeschlagen. Bitte Benutzer und Passwort prüfen.")
+        val ain = enc(cfg.device.replace(" ", ""))
+        val r = get("$base/webservices/homeautoswitch.lua?ain=$ain&switchcmd=" + (if (on) "setswitchon" else "setswitchoff") + "&sid=$sid", null)
+        runCatching { get("$base/login_sid.lua?version=2&logout=1&sid=$sid", null) }
+        return if (r.code == 400 || r.code == 500) Result.Error("Die FRITZ!Box kennt die AIN ${cfg.device} nicht.") else check(r)
+    }
+
+    private fun tag(xml: String, name: String): String? =
+        Regex("<$name(?:\\s[^>]*)?>([^<]*)</$name>").find(xml)?.groupValues?.get(1)
+
+    /** Neues Verfahren: 2$iter1$salt1$iter2$salt2 */
+    private fun pbkdf2Response(challenge: String, password: String): String {
+        val p = challenge.split("$")
+        val hash1 = pbkdf2(password.toByteArray(Charsets.UTF_8), hex(p[2]), p[1].toInt())
+        val hash2 = pbkdf2(hash1, hex(p[4]), p[3].toInt())
+        return p[4] + "$" + hash2.toHex()
+    }
+
+    private fun md5Response(challenge: String, password: String): String {
+        val md5 = MessageDigest.getInstance("MD5").digest("$challenge-$password".toByteArray(Charsets.UTF_16LE))
+        return "$challenge-" + md5.toHex()
+    }
+
+    /** PBKDF2-HMAC-SHA256 mit 32 Byte Ergebnis (ein Block). Schlüssel darf beliebige Bytes enthalten. */
+    private fun pbkdf2(key: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
+        var u = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
+        val out = u.copyOf()
+        repeat(iterations - 1) {
+            u = mac.doFinal(u)
+            for (i in out.indices) out[i] = (out[i].toInt() xor u[i].toInt()).toByte()
+        }
+        return out
+    }
+
+    private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
+
+    // --- HTTP ---
+
+    private fun get(url: String, auth: String?) = request(url, "GET", auth, null, null)
+
+    private fun request(url: String, method: String, auth: String?, contentType: String?, body: String?): HttpResult {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 5000
+        conn.readTimeout = 8000
+        conn.useCaches = false
+        conn.requestMethod = method
+        auth?.let { conn.setRequestProperty("Authorization", it) }
+        try {
+            if (method == "POST") {
+                conn.doOutput = true
+                contentType?.let { conn.setRequestProperty("Content-Type", it) }
+                conn.outputStream.use { it.write((body ?: "").toByteArray()) }
+            }
+            val code = conn.responseCode
+            val text = runCatching {
+                (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull().orEmpty()
+            return HttpResult(code, text)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun PlugConfig.basicAuth(): String? {
+        if (user.isBlank() && password.isBlank()) return null
+        val raw = "${user.ifBlank { "admin" }}:$password".toByteArray()
+        return "Basic " + Base64.encodeToString(raw, Base64.NO_WRAP)
+    }
+
+    private fun base(cfg: PlugConfig): String {
+        val h = cfg.host.trim().removeSuffix("/")
         return if (h.startsWith("http://") || h.startsWith("https://")) h else "http://$h"
     }
+
+    private fun channel(cfg: PlugConfig) = cfg.device.trim().toIntOrNull() ?: 0
+    private fun onOff(on: Boolean) = if (on) "on" else "off"
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 }

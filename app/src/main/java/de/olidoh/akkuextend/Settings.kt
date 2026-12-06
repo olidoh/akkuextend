@@ -1,6 +1,8 @@
 package de.olidoh.akkuextend
 
 import android.content.Context
+import de.olidoh.akkuextend.plug.PlugConfig
+import de.olidoh.akkuextend.plug.SmartPlug
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -56,15 +58,32 @@ class Settings(context: Context) {
     val pausedByApp: StateFlow<Boolean> = _pausedByApp
     fun setPausedByApp(v: Boolean) { prefs.edit().putBoolean(KEY_PAUSED, v).apply(); _pausedByApp.value = v }
 
-    private val _plugType = MutableStateFlow(prefs.getString(KEY_PLUG_TYPE, null))
-    /** Typ der WLAN-Steckdose, siehe [de.olidoh.akkuextend.plug.SmartPlug.Type]; null = keine */
-    val plugType: StateFlow<String?> = _plugType
-    fun setPlugType(v: String?) { prefs.edit().putString(KEY_PLUG_TYPE, v).apply(); _plugType.value = v }
-
-    private val _plugHost = MutableStateFlow(prefs.getString(KEY_PLUG_HOST, "").orEmpty())
-    /** IP-Adresse oder Name der Steckdose im WLAN */
-    val plugHost: StateFlow<String> = _plugHost
-    fun setPlugHost(v: String) { prefs.edit().putString(KEY_PLUG_HOST, v.trim()).apply(); _plugHost.value = v.trim() }
+    private val _plug = MutableStateFlow(
+        PlugConfig(
+            type = SmartPlug.type(prefs.getString(KEY_PLUG_TYPE, null)),
+            host = prefs.getString(KEY_PLUG_HOST, "").orEmpty(),
+            user = prefs.getString(KEY_PLUG_USER, "").orEmpty(),
+            password = prefs.getString(KEY_PLUG_PASSWORD, "").orEmpty(),
+            device = prefs.getString(KEY_PLUG_DEVICE, "").orEmpty(),
+            onUrl = prefs.getString(KEY_PLUG_ON_URL, "").orEmpty(),
+            offUrl = prefs.getString(KEY_PLUG_OFF_URL, "").orEmpty(),
+        )
+    )
+    /** WLAN-Steckdose, an der das Ladegerät hängt */
+    val plug: StateFlow<PlugConfig> = _plug
+    fun setPlug(v: PlugConfig) {
+        val t = v.copy(host = v.host.trim(), user = v.user.trim(), device = v.device.trim(), onUrl = v.onUrl.trim(), offUrl = v.offUrl.trim())
+        prefs.edit()
+            .putString(KEY_PLUG_TYPE, t.type?.name)
+            .putString(KEY_PLUG_HOST, t.host)
+            .putString(KEY_PLUG_USER, t.user)
+            .putString(KEY_PLUG_PASSWORD, t.password)
+            .putString(KEY_PLUG_DEVICE, t.device)
+            .putString(KEY_PLUG_ON_URL, t.onUrl)
+            .putString(KEY_PLUG_OFF_URL, t.offUrl)
+            .apply()
+        _plug.value = t
+    }
 
     private val _plugOffByApp = MutableStateFlow(prefs.getBoolean(KEY_PLUG_OFF, false))
     /** Die App hat die Steckdose ausgeschaltet und schaltet sie beim Wiedereinschaltwert wieder ein */
@@ -75,6 +94,11 @@ class Settings(context: Context) {
         const val MIN_LIMIT = 50
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"
+        private const val KEY_PLUG_USER = "plug_user"
+        private const val KEY_PLUG_PASSWORD = "plug_password"
+        private const val KEY_PLUG_DEVICE = "plug_device"
+        private const val KEY_PLUG_ON_URL = "plug_on_url"
+        private const val KEY_PLUG_OFF_URL = "plug_off_url"
         private const val KEY_PLUG_OFF = "plug_off_by_app"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_LIMIT = "limit"

@@ -31,7 +31,10 @@ import de.olidoh.akkuextend.charge.ChargeNode
 import de.olidoh.akkuextend.charge.ChargeNodes
 import de.olidoh.akkuextend.charge.ChargeService
 import de.olidoh.akkuextend.container
+import de.olidoh.akkuextend.plug.PlugConfig
 import de.olidoh.akkuextend.plug.SmartPlug
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -51,12 +54,10 @@ fun MainScreen() {
     val alarm by s.alarm.collectAsStateWithLifecycle()
     val paused by s.pausedByApp.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val plugTypeId by s.plugType.collectAsStateWithLifecycle()
-    val plugHost by s.plugHost.collectAsStateWithLifecycle()
+    val plug by s.plug.collectAsStateWithLifecycle()
     val plugOff by s.plugOffByApp.collectAsStateWithLifecycle()
     val node = if (rootGranted) ChargeNodes.byId(nodeId) else null
-    val plugType = SmartPlug.type(plugTypeId)
-    val plugActive = node == null && plugType != null && plugHost.isNotBlank()
+    val plugActive = node == null && plug.isComplete
 
     // Akkustand live mitlesen, solange die App offen ist
     DisposableEffect(Unit) {
@@ -84,8 +85,8 @@ fun MainScreen() {
         else {
             ChargeService.stop(ctx)
             if (node != null) c.scope.launch { if (c.charge.restore(node)) s.setPausedByApp(false) }
-            if (plugType != null && plugOff) c.scope.launch {
-                if (SmartPlug.set(plugType, plugHost, on = true) == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
+            if (plug.isComplete && plugOff) c.scope.launch {
+                if (SmartPlug.set(plug, on = true) == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
             }
         }
     }
@@ -219,7 +220,7 @@ fun MainScreen() {
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
 
-            PlugCard(plugType, plugHost, rootActive = node != null)
+            PlugCard(plug, rootActive = node != null)
 
             SettingsCard("Akkuschutz des Systems", Icons.Filled.Shield) {
                 Text(systemChargeTip(), style = MaterialTheme.typography.bodyMedium)
@@ -252,25 +253,26 @@ fun MainScreen() {
 }
 
 @Composable
-private fun PlugCard(type: SmartPlug.Type?, host: String, rootActive: Boolean) {
+private fun PlugCard(saved: PlugConfig, rootActive: Boolean) {
     val c = LocalContext.current.container
     val s = c.settings
     val scope = rememberCoroutineScope()
-    var hostDraft by remember(host) { mutableStateOf(host) }
+    var draft by remember(saved) { mutableStateOf(saved) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val type = draft.type
 
     fun switch(on: Boolean) {
-        val t = type ?: return
-        s.setPlugHost(hostDraft)
+        s.setPlug(draft)
         busy = true
         message = null
         scope.launch {
-            message = when (val r = SmartPlug.set(t, hostDraft, on)) {
+            val r = SmartPlug.set(draft, on)
+            message = when (r) {
                 SmartPlug.Result.Ok -> if (on) "Steckdose ist an." else "Steckdose ist aus. Zum Weiterladen wieder einschalten."
                 is SmartPlug.Result.Error -> r.message
             }
-            if (on && message == "Steckdose ist an.") s.setPlugOffByApp(false)
+            if (on && r == SmartPlug.Result.Ok) s.setPlugOffByApp(false)
             busy = false
         }
     }
@@ -285,40 +287,83 @@ private fun PlugCard(type: SmartPlug.Type?, host: String, rootActive: Boolean) {
         if (rootActive) {
             Text("Hinweis: Solange ein Root-Ladeschalter gewählt ist, wird die Steckdose nicht benutzt.", style = MaterialTheme.typography.bodySmall)
         }
-        Row(Modifier.fillMaxWidth().clickable { s.setPlugType(null) }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = type == null, onClick = { s.setPlugType(null) })
-            Text("Keine", style = MaterialTheme.typography.bodyMedium)
-        }
-        SmartPlug.Type.entries.forEach { t ->
-            Row(Modifier.fillMaxWidth().clickable { s.setPlugType(t.name) }, verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = type == t, onClick = { s.setPlugType(t.name) })
-                Text(t.label, style = MaterialTheme.typography.bodyMedium)
+        val choices: List<SmartPlug.Type?> = listOf(null) + SmartPlug.Type.entries
+        choices.forEach { t ->
+            Row(
+                Modifier.fillMaxWidth().clickable {
+                    draft = draft.copy(type = t)
+                    if (t == null) s.setPlug(draft)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = type == t, onClick = {
+                    draft = draft.copy(type = t)
+                    if (t == null) s.setPlug(draft)
+                })
+                Text(t?.label ?: "Keine", style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (type != null) {
-            OutlinedTextField(
-                value = hostDraft,
-                onValueChange = { hostDraft = it },
-                label = { Text("IP-Adresse, z. B. 192.168.178.50") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (hostDraft.trim() != host) {
-                Button(onClick = { s.setPlugHost(hostDraft) }) { Text("Speichern") }
+            if (type.hint.isNotEmpty()) {
+                Text(type.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (type == SmartPlug.Type.CUSTOM) {
+                Field("Adresse zum Einschalten", draft.onUrl) { draft = draft.copy(onUrl = it) }
+                Field("Adresse zum Ausschalten", draft.offUrl) { draft = draft.copy(offUrl = it) }
+            } else {
+                Field(
+                    when (type) {
+                        SmartPlug.Type.FRITZ -> "Adresse der FRITZ!Box (fritz.box)"
+                        SmartPlug.Type.HOME_ASSISTANT -> "Adresse mit Port, z. B. 192.168.178.10:8123"
+                        else -> "IP-Adresse, z. B. 192.168.178.50"
+                    },
+                    draft.host,
+                ) { draft = draft.copy(host = it) }
+            }
+            when (type) {
+                SmartPlug.Type.SHELLY_GEN1, SmartPlug.Type.SHELLY_GEN2 ->
+                    Field("Kanal (leer = 0)", draft.device) { draft = draft.copy(device = it) }
+                SmartPlug.Type.FRITZ -> Field("AIN der Steckdose", draft.device) { draft = draft.copy(device = it) }
+                SmartPlug.Type.HOME_ASSISTANT -> Field("Entität, z. B. switch.ladegeraet", draft.device) { draft = draft.copy(device = it) }
+                SmartPlug.Type.ESPHOME -> Field("Schalter-ID, z. B. relay", draft.device) { draft = draft.copy(device = it) }
+                else -> {}
+            }
+            when (type) {
+                SmartPlug.Type.SHELLY_GEN1, SmartPlug.Type.TASMOTA, SmartPlug.Type.FRITZ, SmartPlug.Type.CUSTOM -> {
+                    Field(if (type == SmartPlug.Type.FRITZ) "Benutzer (leer = Standard)" else "Benutzer (optional)", draft.user) { draft = draft.copy(user = it) }
+                    Field(if (type == SmartPlug.Type.FRITZ) "Passwort" else "Passwort (optional)", draft.password, secret = true) { draft = draft.copy(password = it) }
+                }
+                SmartPlug.Type.HOME_ASSISTANT -> Field("Zugriffstoken", draft.password, secret = true) { draft = draft.copy(password = it) }
+                else -> {}
+            }
+            if (draft != saved) {
+                Button(onClick = { s.setPlug(draft) }) { Text("Speichern") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(enabled = !busy && hostDraft.isNotBlank(), onClick = { switch(false) }) { Text("Aus testen") }
-                OutlinedButton(enabled = !busy && hostDraft.isNotBlank(), onClick = { switch(true) }) { Text("Ein") }
+                OutlinedButton(enabled = !busy && draft.isComplete, onClick = { switch(false) }) { Text("Aus testen") }
+                OutlinedButton(enabled = !busy && draft.isComplete, onClick = { switch(true) }) { Text("Ein") }
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
             Text(
-                "Die IP-Adresse steht in der App der Steckdose oder im Router. Am besten im Router eine feste IP vergeben.",
+                "Tipp: Im Router der Steckdose eine feste IP-Adresse geben.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
+}
+
+@Composable
+private fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
