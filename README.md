@@ -10,7 +10,12 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   und schaltet das Laden beim Limit ab. Unter dem Wert „Wieder laden ab“ (Standard 75 %) wird wieder geladen.
   Auf Pixel-Geräten und Kerneln mit `charge_control_end_threshold` setzt die App stattdessen die Ladegrenze direkt im Kernel.
   Mit **Testen** lässt sich prüfen, ob der gewählte Schalter auf dem Gerät wirkt.
-- **Ohne Root**: Beim Limit kommt eine Benachrichtigung mit Ton und Vibration („bitte abstecken“).
+- **WLAN-Steckdose** (ohne Root): Steckt das Ladegerät in einer Shelly- oder Tasmota-Steckdose, schaltet die App
+  sie beim Limit über das Heimnetz aus und beim Wert „Wieder laden ab“ wieder ein. Das Handy kennt seinen Akkustand und
+  schickt den Schaltbefehl direkt an die Steckdose (lokale HTTP-Schnittstelle, keine Cloud, kein Konto).
+  Unterstützt: Shelly Gen1 (`/relay/0?turn=off`), Shelly Plus/Pro/Gen3/Gen4 (`/rpc/Switch.Set`), Tasmota (`/cm?cmnd=Power Off`).
+  Ist die Steckdose nicht erreichbar, kommt die Erinnerung zum Abstecken.
+- **Ohne Root und ohne Steckdose**: Beim Limit kommt eine Benachrichtigung mit Ton und Vibration („bitte abstecken“).
   Außerdem zeigt die App, wo der eingebaute Akkuschutz des Herstellers zu finden ist
   (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.
 

@@ -23,7 +23,7 @@ class Settings(context: Context) {
     }
 
     private val _resume = MutableStateFlow(prefs.getInt(KEY_RESUME, 75))
-    /** Mit Root: unter diesem Akkustand wird wieder geladen */
+    /** Mit Root oder Steckdose: unter diesem Akkustand wird wieder geladen */
     val resume: StateFlow<Int> = _resume
     fun setResume(v: Int) {
         val r = v.coerceIn(MIN_LIMIT - 10, _limit.value - 1)
@@ -56,8 +56,26 @@ class Settings(context: Context) {
     val pausedByApp: StateFlow<Boolean> = _pausedByApp
     fun setPausedByApp(v: Boolean) { prefs.edit().putBoolean(KEY_PAUSED, v).apply(); _pausedByApp.value = v }
 
+    private val _plugType = MutableStateFlow(prefs.getString(KEY_PLUG_TYPE, null))
+    /** Typ der WLAN-Steckdose, siehe [de.olidoh.akkuextend.plug.SmartPlug.Type]; null = keine */
+    val plugType: StateFlow<String?> = _plugType
+    fun setPlugType(v: String?) { prefs.edit().putString(KEY_PLUG_TYPE, v).apply(); _plugType.value = v }
+
+    private val _plugHost = MutableStateFlow(prefs.getString(KEY_PLUG_HOST, "").orEmpty())
+    /** IP-Adresse oder Name der Steckdose im WLAN */
+    val plugHost: StateFlow<String> = _plugHost
+    fun setPlugHost(v: String) { prefs.edit().putString(KEY_PLUG_HOST, v.trim()).apply(); _plugHost.value = v.trim() }
+
+    private val _plugOffByApp = MutableStateFlow(prefs.getBoolean(KEY_PLUG_OFF, false))
+    /** Die App hat die Steckdose ausgeschaltet und schaltet sie beim Wiedereinschaltwert wieder ein */
+    val plugOffByApp: StateFlow<Boolean> = _plugOffByApp
+    fun setPlugOffByApp(v: Boolean) { prefs.edit().putBoolean(KEY_PLUG_OFF, v).apply(); _plugOffByApp.value = v }
+
     companion object {
         const val MIN_LIMIT = 50
+        private const val KEY_PLUG_TYPE = "plug_type"
+        private const val KEY_PLUG_HOST = "plug_host"
+        private const val KEY_PLUG_OFF = "plug_off_by_app"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_LIMIT = "limit"
         private const val KEY_RESUME = "resume"
