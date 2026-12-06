@@ -2,5 +2,5 @@
     <style name="Theme.AkkuExtend" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ic_launcher_background</item>
     </style>
-    <color name="ic_launcher_background">#FF960019</color>
+    <color name="ic_launcher_background">#FF1B1F3B</color>
 </resources>

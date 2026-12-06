@@ -4,16 +4,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Akku, zu 80 % gefüllt -->
+    <!-- Akku zu 80 % gefüllt, mit Blatt (schont den Akku); Farben wie bei den anderen Apps -->
+    <group android:scaleX="0.88" android:scaleY="0.88" android:pivotX="54" android:pivotY="54" android:translateX="-2">
+    <!-- Pol -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M48,26 L60,26 L60,31 L48,31 Z" />
+        android:fillColor="#FFFFB300"
+        android:pathData="M40,26 L48,26 Q50,26 50,28 L50,33 L38,33 L38,28 Q38,26 40,26 Z" />
+    <!-- Gehäuse -->
     <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4"
+        android:strokeColor="#FFFFB300"
+        android:strokeWidth="5"
         android:strokeLineJoin="round"
-        android:pathData="M40,31 L68,31 L68,82 L40,82 Z" />
+        android:pathData="M37,33 L51,33 Q56,33 56,38 L56,72 Q56,77 51,77 L37,77 Q32,77 32,72 L32,38 Q32,33 37,33 Z" />
+    <!-- Füllung bis 80 % in drei Stufen -->
     <path
-        android:fillColor="#FFA5D6A7"
-        android:pathData="M44,44 L64,44 L64,78 L44,78 Z" />
+        android:fillColor="#FFFFE7A3"
+        android:pathData="M38,65 L50,65 L50,71 L38,71 Z M38,56 L50,56 L50,62 L38,62 Z M38,47 L50,47 L50,53 L38,53 Z" />
+    <!-- Blatt -->
+    <path
+        android:fillColor="#FF80DEEA"
+        android:pathData="M62,56 C62,44 70,36 82,34 C82,47 74,55 62,56 Z" />
+    <path
+        android:strokeColor="#FF1B1F3B"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M65,53 L77,40" />
+    </group>
 </vector>
