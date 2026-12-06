@@ -31,7 +31,7 @@ env:
   PACKAGE_NAME: de.olidoh.akkuextend
   # SHA-256 des AkkuExtend-Release-Zertifikats (akkuextend-release.jks, CN=AkkuExtend). Einmal eintragen, dann NIE aendern.
   # Kommt von tools/release-schluessel-erstellen.ps1. Weicht ein APK davon ab, bricht der Workflow ab.
-  EXPECTED_CERT_SHA256: ''
+  EXPECTED_CERT_SHA256: 883fa90633b6413000d4da7c6c10c882783e19cbf68094fe503dbefe8abb663b
 
 jobs:
   release:

@@ -10,7 +10,7 @@ Der Workflow `release-intern.yml` lädt ein solches APK zu Managed Google Play h
 | Paketname | `de.olidoh.akkuextend` |
 | Quellcode lokal | `HiDrive\Sync\Android\akkuextend` (Git-Klon von olidoh/akkuextend) |
 | Signaturschlüssel | `akkuextend-release.jks` in `HiDrive\Sync\Schluessel\akkuextend`, Alias `akkuextend`, CN=AkkuExtend (eigener Schlüssel) |
-| Zertifikat SHA-256 | noch offen, kommt in `EXPECTED_CERT_SHA256` im Workflow `release-intern.yml` |
+| Zertifikat SHA-256 | `883fa90633b6413000d4da7c6c10c882783e19cbf68094fe503dbefe8abb663b` (`EXPECTED_CERT_SHA256` im Workflow `release-intern.yml`) |
 | Play App Signing | **nicht einschalten** – sonst passen Play-Version und Direkt-APK nicht mehr zusammen |
 
 ## Einmalige Einrichtung
