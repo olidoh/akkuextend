@@ -1,0 +1,98 @@
+# akkuextend intern: ein fertiges, signiertes APK (GitHub-Release build-N) zu Managed Google Play hochladen.
+# Intune holt die App von dort. Ausloesen: Actions > "Release intern" > Run workflow (auch per API).
+# Ablauf und Regeln: docs/Veroeffentlichung.md
+name: Release intern (Managed Google Play)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'Nummer des Builds (z. B. 21 fuer build-21); leer = neuester Build'
+        type: string
+        default: ''
+      track:
+        description: 'Play-Track: production = alle Geraete, internal = interner Test'
+        type: choice
+        default: production
+        options: [production, internal]
+      upload:
+        description: 'Zu Google Play hochladen (aus = nur pruefen)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-intern
+  cancel-in-progress: false
+
+env:
+  PACKAGE_NAME: de.olidoh.akkuextend
+  # SHA-256 des AkkuExtend-Release-Zertifikats (akkuextend-release.jks, CN=AkkuExtend). Einmal eintragen, dann NIE aendern.
+  # Kommt von tools/release-schluessel-erstellen.ps1. Weicht ein APK davon ab, bricht der Workflow ab.
+  EXPECTED_CERT_SHA256: ''
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pflicht-Secret pruefen
+        if: inputs.upload
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::GitHub-Secret PLAY_SERVICE_ACCOUNT_JSON fehlt"; exit 1; }
+
+      - name: APK aus dem GitHub-Release holen
+        id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ inputs.build }}" ]; then tag="build-${{ inputs.build }}"
+          else tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name); fi
+          echo "Release: $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+          file=$(ls apk/*.apk | head -1)
+          test -f "$file" || { echo "::error::Kein APK in $tag"; exit 1; }
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Paket, Version und Signatur pruefen
+        id: ver
+        run: |
+          apk="${{ steps.apk.outputs.file }}"
+          [ -n "$EXPECTED_CERT_SHA256" ] || { echo "::error::EXPECTED_CERT_SHA256 ist noch nicht eingetragen (siehe docs/Veroeffentlichung.md)"; exit 1; }
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "$apk" > certs.txt
+          cat certs.txt
+          digests=$(grep 'certificate SHA-256 digest' certs.txt | awk '{print $NF}' | tr 'A-F' 'a-f' | sort -u)
+          signer=$(printf '%s\n' "$digests" | grep -c .)
+          ist=$(printf '%s\n' "$digests" | head -1)
+          if [ "$signer" != "1" ] || [ "$ist" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::FALSCHE SIGNATUR. Erwartet $EXPECTED_CERT_SHA256, gefunden $ist ($signer Signer). Abbruch."; exit 1
+          fi
+          badging=$("$bt/aapt2" dump badging "$apk" | head -1)
+          echo "$badging"
+          echo "$badging" | grep -q "package: name='$PACKAGE_NAME'" || { echo "::error::Falscher Paketname"; exit 1; }
+          code=$(echo "$badging" | grep -oP "versionCode='\K\d+")
+          name=$(echo "$badging" | grep -oP "versionName='\K[^']+")
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Signatur OK, Version $name ($code)"
+
+      - name: Zu Google Play hochladen
+        if: inputs.upload
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          pip install --quiet google-api-python-client google-auth
+          python3 tools/play_upload.py \
+            --package "$PACKAGE_NAME" \
+            --apk "${{ steps.apk.outputs.file }}" \
+            --version-code "${{ steps.ver.outputs.code }}" \
+            --release-name "${{ steps.ver.outputs.name }}" \
+            --track "${{ inputs.track }}"

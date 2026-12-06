@@ -10,8 +10,20 @@ val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
+// Lokale Release-Signatur: keystore.properties (nicht im Git), angelegt von tools/release-schluessel-erstellen.ps1
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
 fun prop(name: String): String? =
     (project.findProperty(name) as String?) ?: localProps.getProperty(name) ?: System.getenv(name)
+        ?: when (name) {
+            "SIGNING_STORE_FILE" -> keystoreProps.getProperty("storeFile")?.let { rootProject.file(it).path }
+            "SIGNING_STORE_PASSWORD" -> keystoreProps.getProperty("storePassword")
+            "SIGNING_KEY_ALIAS" -> keystoreProps.getProperty("keyAlias")
+            "SIGNING_KEY_PASSWORD" -> keystoreProps.getProperty("keyPassword")
+            else -> null
+        }
 
 android {
     namespace = "de.olidoh.akkuextend"
