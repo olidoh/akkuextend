@@ -26,7 +26,7 @@ Der Workflow `release-intern.yml` lädt ein solches APK zu Managed Google Play h
    |---|---|
    | `SIGNING_KEYSTORE_BASE64` | aus der Zwischenablage (Schritt 2) |
    | `SIGNING_PASSWORD` | das Passwort aus Schritt 2 |
-   | `PLAY_SERVICE_ACCOUNT_JSON` | nur für Google Play: dieselbe Dienstkonto-JSON wie bei easyTDD |
+   | `PLAY_SERVICE_ACCOUNT_JSON` | JSON des eigenen Dienstkontos `play-upload@akkuextend.iam.gserviceaccount.com` |
 
 4. **SHA-256 eintragen:** den Wert aus Schritt 2 (Kleinbuchstaben, ohne Doppelpunkte) als `EXPECTED_CERT_SHA256`
    in `release-intern.yml` eintragen (oder Claude geben).
@@ -42,3 +42,5 @@ Für die private Verteilung über Managed Google Play ist das in der Regel unpro
   Managed Google Play-App › Private Apps › „+“), APK aus dem neuesten GitHub-Release hochladen, genehmigen, zuweisen.
 - Danach neue Versionen per API:
   `gh api -X POST repos/olidoh/akkuextend/actions/workflows/release-intern.yml/dispatches -f ref=main -f 'inputs[upload]=true' -f 'inputs[track]=production'`
+- Zugang zu Google Play prüfen, ohne etwas zu veröffentlichen:
+  `gh api -X POST repos/olidoh/akkuextend/actions/workflows/play-zugang-pruefen.yml/dispatches -f ref=main`
