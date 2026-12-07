@@ -52,6 +52,8 @@ class ChargeService : Service() {
     private val plugAttempts = mutableMapOf<String, Long>()
     /** Steckdosen, an denen das Handy bei diesem Ladevorgang nachweislich nicht hängt */
     private val wrongPlugs = mutableSetOf<String>()
+    /** Letzte Prüfung je Steckdose für „unter dem Wiedereinschaltwert immer einschalten“ */
+    private val alwaysOnChecks = mutableMapOf<String, Long>()
     private var plugError: String? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -80,8 +82,8 @@ class ChargeService : Service() {
             val s = c.settings
             combine(
                 combine(s.limit, s.resume, s.nodeId, s.rootGranted, s.alarm) { _, _, _, _, _ -> },
-                s.plugs,
-            ) { _, _ -> }.collect { evaluate() }
+                s.plugs, s.plugAlwaysOn,
+            ) { _, _, _ -> }.collect { evaluate() }
         }
         // In ein anderes WLAN gewechselt: sofort prüfen, ob dort eine Steckdose wieder einzuschalten ist
         val cb = object : ConnectivityManager.NetworkCallback() {
@@ -89,6 +91,7 @@ class ChargeService : Service() {
                 scope.launch {
                     delay(3000)
                     plugAttempts.clear()
+                    alwaysOnChecks.clear()
                     evaluate()
                 }
             }
@@ -200,7 +203,10 @@ class ChargeService : Service() {
         s.offPlugs.value.filter { it !in known && s.plugs.value.none { p -> p.id == it } }.forEach { s.setPlugOff(it, false) }
 
         // 1) Wieder einschalten
-        if (state.level <= resume) turnPlugsBackOn(s, throttled = true)
+        if (state.level <= resume) {
+            turnPlugsBackOn(s, throttled = true)
+            if (s.plugAlwaysOn.value) ensurePlugsOn(plugs)
+        }
 
         // 2) Ausschalten: nur wenn das Handy lädt und noch keine Steckdose an diesem Ort aus ist
         var switchedNow: PlugConfig? = null
@@ -238,6 +244,21 @@ class ChargeService : Service() {
             state.isCharging -> "Lädt bis $limit % · jetzt ${state.level} %"
             off.isNotEmpty() -> "${off.first().title} aus · wieder an ab $resume % (jetzt ${state.level} %)"
             else -> "Steckdose schaltet bei $limit % ab · jetzt ${state.level} %"
+        }
+    }
+
+    /**
+     * Option „unter dem Wiedereinschaltwert immer einschalten“: jede erreichbare Steckdose prüfen und einschalten,
+     * auch wenn sie von Hand ausgeschaltet wurde. Höchstens alle 5 Minuten je Steckdose, sofort nach einem WLAN-Wechsel.
+     */
+    private suspend fun ensurePlugsOn(plugs: List<PlugConfig>) {
+        val now = System.currentTimeMillis()
+        for (p in plugs) {
+            if (p.id in c.settings.offPlugs.value) continue
+            if (now - (alwaysOnChecks[p.id] ?: 0L) < ALWAYS_ON_INTERVAL_MS) continue
+            alwaysOnChecks[p.id] = now
+            if (!verify(p)) continue
+            if (SmartPlug.state(p) == false) SmartPlug.set(p, on = true)
         }
     }
 
@@ -314,6 +335,7 @@ class ChargeService : Service() {
         private const val ALARM_ID = 2
         private const val RETRY_MS = 60_000L
         private const val CHECK_DELAY_MS = 8_000L
+        private const val ALWAYS_ON_INTERVAL_MS = 5 * 60_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, ChargeService::class.java))

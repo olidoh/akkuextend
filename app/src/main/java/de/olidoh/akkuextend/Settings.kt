@@ -100,6 +100,11 @@ class Settings(context: Context) {
         return listOf(old)
     }
 
+    private val _plugAlwaysOn = MutableStateFlow(prefs.getBoolean(KEY_PLUG_ALWAYS_ON, false))
+    /** Unter dem Wiedereinschaltwert jede erreichbare Steckdose einschalten, auch wenn sie von Hand ausgeschaltet wurde */
+    val plugAlwaysOn: StateFlow<Boolean> = _plugAlwaysOn
+    fun setPlugAlwaysOn(v: Boolean) { prefs.edit().putBoolean(KEY_PLUG_ALWAYS_ON, v).apply(); _plugAlwaysOn.value = v }
+
     private val _offPlugs = MutableStateFlow(prefs.getStringSet(KEY_OFF_PLUGS, emptySet()).orEmpty())
     /** Steckdosen (IDs), die die App ausgeschaltet hat und beim Wiedereinschaltwert wieder einschaltet */
     val offPlugs: StateFlow<Set<String>> = _offPlugs
@@ -112,6 +117,7 @@ class Settings(context: Context) {
     companion object {
         const val MIN_LIMIT = 50
         private const val KEY_PLUGS = "plugs"
+        private const val KEY_PLUG_ALWAYS_ON = "plug_always_on"
         private const val KEY_OFF_PLUGS = "off_plugs"
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"

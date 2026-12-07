@@ -52,6 +52,7 @@ fun MainScreen() {
     val nodeId by s.nodeId.collectAsStateWithLifecycle()
     val found by s.foundNodes.collectAsStateWithLifecycle()
     val alarm by s.alarm.collectAsStateWithLifecycle()
+    val plugAlwaysOn by s.plugAlwaysOn.collectAsStateWithLifecycle()
     val paused by s.pausedByApp.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val plugs by s.plugs.collectAsStateWithLifecycle()
@@ -182,6 +183,17 @@ fun MainScreen() {
                     Text("Mit Root: Die App schaltet das Laden bei $limit % ab.", style = MaterialTheme.typography.bodyLarge)
                 } else if (plugActive) {
                     Text("WLAN-Steckdose: Die App schaltet die Steckdose am aktuellen Ort bei $limit % aus und bei $resume % wieder ein.", style = MaterialTheme.typography.bodyLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Unter $resume % Steckdose immer einschalten", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Auch wenn sie von Hand ausgeschaltet wurde, damit das Handy beim Einstecken sofort lädt.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = plugAlwaysOn, onCheckedChange = s::setPlugAlwaysOn)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Erinnern, falls die Steckdose nicht erreichbar ist", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(checked = alarm, onCheckedChange = s::setAlarm)
