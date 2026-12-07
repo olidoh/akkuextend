@@ -1,0 +1,21 @@
+Lithium-Akkus altern am schnellsten, wenn sie lange voll geladen sind. AkkuExtend sorgt dafür, dass Ihr Handy nur bis 80 % lädt (einstellbar) – so hält der Akku deutlich länger.
+
+Android erlaubt normalen Apps nicht, das Laden selbst abzuschalten. AkkuExtend nutzt deshalb den Weg, der auf Ihrem Gerät funktioniert:
+
+WLAN-Steckdose (ohne Root)
+• Das Ladegerät steckt in einer WLAN-Steckdose. Beim Limit schaltet AkkuExtend sie über Ihr Heimnetz aus und beim Wert „Wieder laden ab“ wieder ein.
+• Unterstützt: Shelly (Gen1 bis Gen4), Tasmota (z. B. Nous, Delock, Gosund), myStrom, ESPHome, AVM FRITZ!DECT, Home Assistant (damit auch Tapo, Tuya, Meross …) und eigene URLs.
+• Mehrere Orte: Für Zuhause, Büro usw. je eine Steckdose anlegen. Die App nimmt automatisch die, die gerade erreichbar ist und an der das Handy hängt, und prüft dabei die Geräte-ID.
+• Testschalter und Ladetest für jede Steckdose.
+• Alles lokal, ohne Cloud und ohne Konto.
+
+Mit Root (Magisk, KernelSU)
+• AkkuExtend schaltet das Laden direkt im Kernel ab und beim Wiedereinschaltwert wieder an. Bekannte Ladeschalter werden automatisch gesucht und lassen sich testen.
+
+Ohne Root und ohne Steckdose
+• Beim Limit erinnert eine Benachrichtigung mit Ton und Vibration ans Abstecken.
+• Die App zeigt, wo Ihr Hersteller einen eingebauten Akkuschutz anbietet (z. B. Samsung, Pixel, Xiaomi, OnePlus, Fairphone).
+
+Die Überwachung läuft mit einer leisen, dauerhaften Benachrichtigung im Hintergrund und startet nach einem Neustart von selbst. Wird das Ladelimit ausgeschaltet, gibt die App das Laden sofort wieder frei.
+
+Keine Werbung, kein Tracking, kein eigener Server. Quellcode unter der Apache-Lizenz 2.0.

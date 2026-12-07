@@ -44,3 +44,30 @@ Für die private Verteilung über Managed Google Play ist das in der Regel unpro
   `gh api -X POST repos/olidoh/akkuextend/actions/workflows/release-intern.yml/dispatches -f ref=main -f 'inputs[upload]=true' -f 'inputs[track]=production'`
 - Zugang zu Google Play prüfen, ohne etwas zu veröffentlichen:
   `gh api -X POST repos/olidoh/akkuextend/actions/workflows/play-zugang-pruefen.yml/dispatches -f ref=main`
+
+## Store-Eintrag
+
+Texte, Symbol, Vorstellungsgrafik und Screenshots liegen im Ordner `play/`:
+
+| Datei | Inhalt |
+|---|---|
+| `play/de-DE/titel.txt` | App-Name, max. 30 Zeichen |
+| `play/de-DE/kurzbeschreibung.txt` | Kurzbeschreibung, max. 80 Zeichen |
+| `play/de-DE/beschreibung.txt` | Vollständige Beschreibung, max. 4000 Zeichen |
+| `play/en-US/…` | Englische Übersetzung (gleiche Dateinamen); eigene `feature-graphic.png` mit englischem Text. Deutsch ist Standardsprache. |
+| `play/icon-512.png` | App-Symbol 512 × 512 |
+| `play/feature-graphic.png` | Vorstellungsgrafik 1024 × 500 |
+| `play/screenshots/telefon/` | Handy-Screenshots, 2 bis 8, alphabetisch sortiert |
+| `play/screenshots/tablet7/`, `tablet10/` | optional, Tablet-Screenshots |
+
+Ändern, pushen, dann Workflow `store-eintrag.yml` starten:
+
+```
+gh api -X POST repos/olidoh/akkuextend/actions/workflows/store-eintrag.yml/dispatches -f ref=main -f 'inputs[hochladen]=true'
+```
+
+Ohne `hochladen=true` prüft der Workflow nur (Längen, Bildgrößen) und zeigt den aktuellen Eintrag bei Google Play.
+Er ersetzt jeweils alle Bilder eines Typs. Eine neue App-Version ist dafür nicht nötig.
+
+Datenschutzerklärung und Anleitung liegen in `pages/` und werden per GitHub Pages veröffentlicht:
+https://olidoh.github.io/akkuextend/datenschutz/ (in der Play Console unter *App-Inhalte › Datenschutzerklärung* eintragen).

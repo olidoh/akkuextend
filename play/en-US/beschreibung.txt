@@ -1,0 +1,21 @@
+Lithium batteries age fastest when they stay fully charged. AkkuExtend makes sure your phone only charges to 80 % (adjustable), so the battery lasts much longer.
+
+Android does not let regular apps switch off charging. AkkuExtend therefore uses whatever works on your device:
+
+Wi-Fi smart plug (no root)
+• Plug your charger into a Wi-Fi smart plug. At the limit, AkkuExtend switches it off over your home network and back on at the "resume charging at" level.
+• Supported: Shelly (Gen1 to Gen4), Tasmota (e.g. Nous, Delock, Gosund), myStrom, ESPHome, AVM FRITZ!DECT, Home Assistant (which also covers Tapo, Tuya, Meross …) and custom URLs.
+• Several places: add one plug each for home, office and so on. The app picks the one that is reachable and actually powers the phone, and checks the device ID.
+• Test switch and charge test for every plug.
+• Everything stays local: no cloud, no account.
+
+With root (Magisk, KernelSU)
+• AkkuExtend switches charging off in the kernel and back on at the resume level. Known charge switches are detected automatically and can be tested.
+
+Without root or a smart plug
+• At the limit, a notification with sound and vibration reminds you to unplug.
+• The app shows where your manufacturer offers built-in battery protection (e.g. Samsung, Pixel, Xiaomi, OnePlus, Fairphone).
+
+Monitoring runs in the background with a quiet ongoing notification and restarts after a reboot. If you turn the limit off, the app releases charging immediately.
+
+No ads, no tracking, no server of our own. Source code under the Apache License 2.0.

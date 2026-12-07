@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutzerklärung – AkkuExtend</title>
+<meta name="description" content="Datenschutzerklärung für die App AkkuExtend">
+<style>
+:root{--akzent:#960019;--akzent-hell:#f7e6e9;--text:#1f1f1f;--grau:#5f5f5f;--linie:#e3e3e3;--flaeche:#fafafa}
+@media (prefers-color-scheme:dark){:root{--akzent:#e06a7d;--akzent-hell:#3a1a20;--text:#ececec;--grau:#b0b0b0;--linie:#383838;--flaeche:#1b1b1b}body{background:#121212}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.6;color:var(--text)}
+header{background:var(--akzent);color:#fff;padding:28px 0 22px}
+header .inner,footer .inner{padding:0 20px}
+header .inner,main,footer .inner{max-width:780px;margin:0 auto}
+header h1{margin:0;font-size:1.9rem;line-height:1.2}
+header p{margin:6px 0 0;opacity:.92}
+nav{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:6px 14px;border:1px solid rgba(255,255,255,.55);border-radius:999px;font-size:.95rem}
+nav a.aktiv{background:#fff;color:#960019;border-color:#fff}
+main{padding:8px 20px 40px}
+h2{font-size:1.3rem;margin:34px 0 8px;color:var(--akzent)}
+h3{font-size:1.05rem;margin:22px 0 4px}
+a{color:var(--akzent)}
+ul,ol{padding-left:1.3em}
+li{margin:4px 0}
+.kurz{background:var(--akzent-hell);border-left:4px solid var(--akzent);padding:14px 18px;border-radius:6px;margin:22px 0}
+.kurz ul{margin:6px 0 0}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--linie)}
+th{background:var(--flaeche)}
+code{font-size:.9em;background:var(--flaeche);padding:1px 5px;border-radius:4px;border:1px solid var(--linie)}
+.adresse{background:var(--flaeche);border:1px solid var(--linie);border-radius:6px;padding:12px 16px}
+footer{border-top:1px solid var(--linie);color:var(--grau);font-size:.9rem;padding:18px 0 30px}
+footer a{color:var(--grau)}
+</style>
+</head>
+<body>
+<header><div class="inner">
+<h1>AkkuExtend</h1>
+<p>Akku nur bis 80 % laden, damit er länger lebt – per WLAN-Steckdose, Root oder Erinnerung</p>
+<nav><a href="../">Anleitung</a><a href="../datenschutz/" class="aktiv">Datenschutz</a><a href="https://github.com/olidoh/akkuextend">Quellcode auf GitHub</a></nav>
+</div></header>
+<main>
+
+<h2>Datenschutzerklärung für AkkuExtend</h2>
+<h3>Verantwortlich</h3>
+<div class="adresse">Marc-Oliver Dohrenbusch<br>Zum Steinhof 9<br>47259 Duisburg<br>
+E-Mail: <a class="em" href="#" data-k="114.118.117.123.104.114.123.71.118.115.112.125.108.121.52.107.118.111.121.108.117.105.124.122.106.111.53.107.108">kontakt [at] oliver-dohrenbusch.de</a></div>
+
+<div class="kurz"><strong>Kurz gesagt</strong><ul>
+<li>AkkuExtend sendet keine Daten an mich oder an fremde Server.</li>
+<li>Die App spricht nur mit den WLAN-Steckdosen bzw. der FRITZ!Box oder Home-Assistant-Instanz, die Sie selbst eintragen – direkt in Ihrem Netz.</li>
+<li>Keine Werbung, kein Tracking, kein eigener Server.</li>
+</ul></div>
+
+<h2>Akkustand</h2>
+<p>Die App liest Akkustand, Ladezustand und Temperatur, die Android allen Apps bereitstellt, um beim Limit zu reagieren. Diese Werte verlassen Ihr Gerät nicht.</p>
+
+<h2>WLAN-Steckdosen</h2>
+<p>Für jede Steckdose speichert die App die von Ihnen eingetragenen Angaben (Name, Typ, Adresse, gegebenenfalls Benutzer, Passwort bzw. Zugriffstoken, Gerätekennung wie AIN oder Entität) sowie die beim ersten Kontakt gelesene Geräte-ID (MAC-Adresse der Steckdose). Zum Schalten und Abfragen sendet die App Anfragen direkt an diese Adressen, in der Regel in Ihrem lokalen Netz. Bei Home Assistant oder einer eigenen URL geht die Anfrage an die Adresse, die Sie eingetragen haben. Die Verbindungen sind meist unverschlüsseltes HTTP, wie es die Steckdosen vorgeben; die App lässt das zu.</p>
+
+<h2>Root</h2>
+<p>Haben Sie Root-Rechte erteilt, schreibt die App ausschließlich in die Ladeschalter des Kernels (<code>/sys/…</code>, <code>/proc/…</code>), um das Laden ab- und wieder einzuschalten. Weitere Daten werden dabei nicht gelesen.</p>
+
+<h2>Daten auf Ihrem Gerät</h2>
+<p>Einstellungen und Steckdosen liegen im privaten Speicherbereich der App, auf den andere Apps nicht zugreifen können. Sie werden nicht in die Android-Sicherung übernommen und beim Deinstallieren gelöscht.</p>
+
+<h2>Berechtigungen</h2>
+<table>
+<tr><th>Berechtigung</th><th>Wofür</th></tr>
+<tr><td>Internet, Netzwerkstatus</td><td>WLAN-Steckdosen im Heimnetz schalten; beim Wechsel ins WLAN sofort prüfen, ob eine Steckdose wieder einzuschalten ist.</td></tr>
+<tr><td>Benachrichtigungen, Vibration</td><td>Dauerhafte Statusanzeige und Erinnerung zum Abstecken.</td></tr>
+<tr><td>Vordergrunddienst (spezielle Nutzung)</td><td>Den Akkustand auch bei ausgeschaltetem Bildschirm überwachen.</td></tr>
+<tr><td>Nach dem Start ausführen</td><td>Die Überwachung nach einem Neustart wieder starten.</td></tr>
+</table>
+<p>Die App fragt nicht nach Standort, Kontakten, Kamera, Mikrofon oder Ihren Dateien.</p>
+
+<h2>Bezug und Verteilung der App</h2>
+<p>Wird AkkuExtend über Google Play installiert, verarbeitet Google dabei Daten (zum Beispiel Ihr Google-Konto und Geräteangaben) in eigener Verantwortung, siehe die
+<a href="https://policies.google.com/privacy?hl=de">Datenschutzerklärung von Google</a>. Google stellt mir als Entwickler lediglich zusammengefasste Statistiken und – sofern Sie das in Android erlaubt haben – anonyme Absturzberichte in der Google Play Console bereit. Daraus kann ich keine einzelnen Personen erkennen.</p>
+<p>Wird die App von einer Organisation (zum Beispiel Ihrem Arbeitgeber) über eine Geräteverwaltung wie Microsoft Intune verteilt, verarbeitet diese Organisation die dafür nötigen Verwaltungsdaten in eigener Verantwortung. Ich erhalte darüber keine personenbezogenen Daten.</p>
+
+<h2>Keine Werbung, kein Tracking</h2>
+<p>Die App enthält keine Werbung und keine Analyse-, Tracking- oder Absturzmelde-Dienste von Drittanbietern. Ich betreibe keinen eigenen Server, an den die App Nutzungsdaten sendet.</p>
+
+<h2>Diese Webseite</h2>
+<p>Diese Seite wird über GitHub Pages bereitgestellt (GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie Ihre IP-Adresse, um die Seite auszuliefern und vor Missbrauch zu schützen, siehe die
+<a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>. Ich setze auf dieser Seite keine Cookies und keine Analysewerkzeuge ein.</p>
+
+<h2>Ihre Rechte</h2>
+<p>Sie haben nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Da ich selbst keine personenbezogenen Daten aus der App erhalte, betreffen solche Anfragen in der Regel die Daten auf Ihrem Gerät, die Sie jederzeit selbst löschen können (in Android unter <em>Einstellungen › Apps › AkkuExtend › Speicher › Daten löschen</em> oder durch Deinstallieren).</p>
+<p>Sie können sich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der für mich zuständigen
+<a href="https://www.ldi.nrw.de">Landesbeauftragten für Datenschutz und Informationsfreiheit Nordrhein-Westfalen</a>.</p>
+
+<h2>Änderungen</h2>
+<p>Ändert sich die App so, dass andere Daten verarbeitet werden, passe ich diese Erklärung an. Es gilt die jeweils hier veröffentlichte Fassung.</p>
+<p><strong>Stand:</strong> Dezember 2026</p>
+
+</main>
+<footer><div class="inner">
+© 2026 Marc-Oliver Dohrenbusch · Quellcode unter der <a href="https://github.com/olidoh/akkuextend/blob/main/LICENSE">Apache-Lizenz 2.0</a> ·
+<a href="https://oliver-dohrenbusch.de">oliver-dohrenbusch.de</a> · <a class="em" href="#" data-k="114.118.117.123.104.114.123.71.118.115.112.125.108.121.52.107.118.111.121.108.117.105.124.122.106.111.53.107.108" data-t="Kontakt">Kontakt</a>
+</div></footer>
+<script>
+document.querySelectorAll('a.em').forEach(function(e){
+ var a=e.getAttribute('data-k').split('.').map(function(n){return String.fromCharCode(n-7)}).join('');
+ e.setAttribute('href','mai'+'lto:'+a); e.textContent=e.getAttribute('data-t')||a;});
+</script>
+</body>
+</html>
