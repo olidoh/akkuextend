@@ -40,6 +40,10 @@
         </service>
 
         <receiver
+            android:name=".remind.WifiReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".charge.BootReceiver"
             android:exported="true">
             <intent-filter>

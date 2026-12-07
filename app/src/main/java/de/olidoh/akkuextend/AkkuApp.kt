@@ -27,6 +27,12 @@ class AkkuApp : Application() {
             }
         )
         nm.createNotificationChannel(
+            NotificationChannel(HINT_CHANNEL, "Hinweis: App ausgeschaltet", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Hinweis beim Betreten eines WLANs, wenn AkkuExtend aus ist und der Akku niedrig"
+            }
+        )
+        de.olidoh.akkuextend.remind.OffReminder.register(this)
+        nm.createNotificationChannel(
             NotificationChannel(ALARM_CHANNEL, "Ladelimit erreicht", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Erinnerung zum Abstecken, wenn das Ladelimit erreicht ist (ohne Root)"
                 enableVibration(true)
@@ -37,6 +43,7 @@ class AkkuApp : Application() {
     companion object {
         const val STATUS_CHANNEL = "status"
         const val ALARM_CHANNEL = "alarm"
+        const val HINT_CHANNEL = "hint"
     }
 }
 

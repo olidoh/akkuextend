@@ -28,7 +28,7 @@ class Settings(context: Context) {
     /** Mit Root oder Steckdose: unter diesem Akkustand wird wieder geladen */
     val resume: StateFlow<Int> = _resume
     fun setResume(v: Int) {
-        val r = v.coerceIn(MIN_LIMIT - 10, _limit.value - 1)
+        val r = v.coerceIn(MIN_RESUME, _limit.value - 1)
         prefs.edit().putInt(KEY_RESUME, r).apply()
         _resume.value = r
     }
@@ -100,6 +100,30 @@ class Settings(context: Context) {
         return listOf(old)
     }
 
+    private val _pausedUntil = MutableStateFlow(prefs.getLong(KEY_PAUSED_UNTIL, 0L))
+    /** Pause bis zu diesem Zeitpunkt (ms), 0 = keine Pause */
+    val pausedUntil: StateFlow<Long> = _pausedUntil
+    fun setPausedUntil(v: Long) { prefs.edit().putLong(KEY_PAUSED_UNTIL, v).apply(); _pausedUntil.value = v }
+    val isPaused: Boolean get() = _pausedUntil.value > System.currentTimeMillis()
+
+    private val _offReminder = MutableStateFlow(prefs.getBoolean(KEY_OFF_REMINDER, true))
+    /** Hinweis beim Betreten eines WLANs, wenn AkkuExtend aus ist und der Akku niedrig */
+    val offReminder: StateFlow<Boolean> = _offReminder
+    fun setOffReminder(v: Boolean) { prefs.edit().putBoolean(KEY_OFF_REMINDER, v).apply(); _offReminder.value = v }
+
+    private val _offReminderLevel = MutableStateFlow(prefs.getInt(KEY_OFF_REMINDER_LEVEL, 40))
+    /** Unter diesem Akkustand kommt der Hinweis */
+    val offReminderLevel: StateFlow<Int> = _offReminderLevel
+    fun setOffReminderLevel(v: Int) {
+        val l = v.coerceIn(10, 90)
+        prefs.edit().putInt(KEY_OFF_REMINDER_LEVEL, l).apply(); _offReminderLevel.value = l
+    }
+
+    /** Netzwerk, für das zuletzt ein Hinweis kam (damit er pro WLAN-Betreten nur einmal kommt) */
+    var lastReminderNetwork: Long
+        get() = prefs.getLong(KEY_LAST_REMINDER_NET, 0L)
+        set(v) = prefs.edit().putLong(KEY_LAST_REMINDER_NET, v).apply()
+
     private val _plugAlwaysOn = MutableStateFlow(prefs.getBoolean(KEY_PLUG_ALWAYS_ON, false))
     /** Unter dem Wiedereinschaltwert jede erreichbare Steckdose einschalten, auch wenn sie von Hand ausgeschaltet wurde */
     val plugAlwaysOn: StateFlow<Boolean> = _plugAlwaysOn
@@ -116,6 +140,11 @@ class Settings(context: Context) {
 
     companion object {
         const val MIN_LIMIT = 50
+        const val MIN_RESUME = 10
+        private const val KEY_PAUSED_UNTIL = "paused_until"
+        private const val KEY_OFF_REMINDER = "off_reminder"
+        private const val KEY_OFF_REMINDER_LEVEL = "off_reminder_level"
+        private const val KEY_LAST_REMINDER_NET = "last_reminder_network"
         private const val KEY_PLUGS = "plugs"
         private const val KEY_PLUG_ALWAYS_ON = "plug_always_on"
         private const val KEY_OFF_PLUGS = "off_plugs"

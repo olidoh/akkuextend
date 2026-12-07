@@ -48,6 +48,7 @@ class ChargeService : Service() {
     private var switchSynced = false
     private var alarmShown = false
     private var lastText: String? = null
+    private var pauseTimerFor = 0L
     /** Letzter Schaltversuch je Steckdose, damit nicht bei jeder Akku-Meldung neu probiert wird */
     private val plugAttempts = mutableMapOf<String, Long>()
     /** Steckdosen, an denen das Handy bei diesem Ladevorgang nachweislich nicht hängt */
@@ -82,8 +83,8 @@ class ChargeService : Service() {
             val s = c.settings
             combine(
                 combine(s.limit, s.resume, s.nodeId, s.rootGranted, s.alarm) { _, _, _, _, _ -> },
-                s.plugs, s.plugAlwaysOn,
-            ) { _, _, _ -> }.collect { evaluate() }
+                s.plugs, s.plugAlwaysOn, s.pausedUntil,
+            ) { _, _, _, _ -> }.collect { evaluate() }
         }
         // In ein anderes WLAN gewechselt: sofort prüfen, ob dort eine Steckdose wieder einzuschalten ist
         val cb = object : ConnectivityManager.NetworkCallback() {
@@ -132,6 +133,31 @@ class ChargeService : Service() {
     private suspend fun evaluateLocked() {
         val s = c.settings
         val state = c.battery.value ?: return
+
+        // Pause: alles freigeben, nichts schalten, zum Ende der Pause automatisch weiter
+        val until = s.pausedUntil.value
+        if (until > System.currentTimeMillis()) {
+            activeNode?.let { if (c.charge.restore(it)) s.setPausedByApp(false) }
+            activeNode = null
+            switchSynced = false
+            if (s.offPlugs.value.isNotEmpty()) turnPlugsBackOn(s, throttled = true)
+            getSystemService(NotificationManager::class.java).cancel(ALARM_ID)
+            alarmShown = false
+            if (pauseTimerFor != until) {
+                pauseTimerFor = until
+                scope.launch {
+                    delay((until - System.currentTimeMillis()).coerceAtLeast(0) + 1000)
+                    if (s.pausedUntil.value == until) s.setPausedUntil(0)
+                }
+            }
+            val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(until))
+            val text = "Pausiert bis $time · jetzt ${state.level} %"
+            if (text != lastText) {
+                lastText = text
+                getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text))
+            }
+            return
+        }
         val limit = s.limit.value
         val resume = s.resume.value
         val wanted = if (s.rootGranted.value) ChargeNodes.byId(s.nodeId.value) else null

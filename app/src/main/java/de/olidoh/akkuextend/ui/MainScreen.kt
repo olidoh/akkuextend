@@ -53,6 +53,9 @@ fun MainScreen() {
     val found by s.foundNodes.collectAsStateWithLifecycle()
     val alarm by s.alarm.collectAsStateWithLifecycle()
     val plugAlwaysOn by s.plugAlwaysOn.collectAsStateWithLifecycle()
+    val pausedUntil by s.pausedUntil.collectAsStateWithLifecycle()
+    val offReminder by s.offReminder.collectAsStateWithLifecycle()
+    val offReminderLevel by s.offReminderLevel.collectAsStateWithLifecycle()
     val paused by s.pausedByApp.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val plugs by s.plugs.collectAsStateWithLifecycle()
@@ -82,7 +85,9 @@ fun MainScreen() {
     var message by remember { mutableStateOf<String?>(null) }
 
     fun setEnabled(on: Boolean) {
+        s.setPausedUntil(0)
         s.setEnabled(on)
+        if (on) de.olidoh.akkuextend.remind.OffReminder.cancel(ctx)
         if (on) ChargeService.start(ctx)
         else {
             ChargeService.stop(ctx)
@@ -152,6 +157,9 @@ fun MainScreen() {
                     Text("Nur bis $limit % laden", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = enabled, onCheckedChange = ::setEnabled)
                 }
+                if (enabled) PauseRow(pausedUntil, onPause = { hours ->
+                    s.setPausedUntil(System.currentTimeMillis() + hours * 3_600_000L)
+                }, onResume = { s.setPausedUntil(0) })
                 var limitDraft by remember(limit) { mutableFloatStateOf(limit.toFloat()) }
                 Text("Limit: ${limitDraft.roundToInt()} %", style = MaterialTheme.typography.bodyMedium)
                 Slider(
@@ -165,10 +173,10 @@ fun MainScreen() {
                     var resumeDraft by remember(resume, limit) { mutableFloatStateOf(resume.toFloat()) }
                     Text("Wieder laden ab: ${resumeDraft.roundToInt()} %", style = MaterialTheme.typography.bodyMedium)
                     Slider(
-                        value = resumeDraft.coerceIn(40f, (limit - 1).toFloat()),
+                        value = resumeDraft.coerceIn(10f, (limit - 1).toFloat()),
                         onValueChange = { resumeDraft = it },
                         onValueChangeFinished = { s.setResume(resumeDraft.roundToInt()) },
-                        valueRange = 40f..(limit - 1).toFloat(),
+                        valueRange = 10f..(limit - 1).toFloat(),
                     )
                 }
                 Text(
@@ -176,6 +184,29 @@ fun MainScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Hinweis, wenn AkkuExtend aus ist", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Beim Betreten eines WLANs, wenn der Akku unter $offReminderLevel % liegt.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = offReminder, onCheckedChange = s::setOffReminder)
+                }
+                if (offReminder) {
+                    var levelDraft by remember(offReminderLevel) { mutableFloatStateOf(offReminderLevel.toFloat()) }
+                    Text("Hinweis unter: ${levelDraft.roundToInt()} %", style = MaterialTheme.typography.bodySmall)
+                    Slider(
+                        value = levelDraft,
+                        onValueChange = { levelDraft = it },
+                        onValueChangeFinished = { s.setOffReminderLevel(levelDraft.roundToInt()) },
+                        valueRange = 10f..90f,
+                        steps = 15,
+                    )
+                }
             }
 
             SettingsCard("Methode", Icons.Filled.Tune) {
@@ -496,6 +527,42 @@ private fun Field(label: String, value: String, secret: Boolean = false, onChang
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+@Composable
+private fun PauseRow(pausedUntil: Long, onPause: (Int) -> Unit, onResume: () -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(pausedUntil) {
+        while (true) {
+            now = System.currentTimeMillis()
+            if (pausedUntil <= now) break
+            delay(30_000)
+        }
+    }
+    if (pausedUntil > now) {
+        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(pausedUntil))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Pausiert bis $time", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Button(onClick = onResume) { Text("Fortsetzen") }
+        }
+    } else {
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.Pause, null)
+                Spacer(Modifier.width(4.dp))
+                Text("Pausieren")
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                listOf(1, 3, 8, 24).forEach { h ->
+                    DropdownMenuItem(
+                        text = { Text(if (h == 1) "1 Stunde" else "$h Stunden") },
+                        onClick = { menu = false; onPause(h) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
