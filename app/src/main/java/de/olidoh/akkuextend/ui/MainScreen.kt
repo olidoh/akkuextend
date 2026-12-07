@@ -280,24 +280,8 @@ private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive
             )
         } else {
             plugs.forEach { p ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { editing = p }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.title, style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            listOfNotNull(
-                                p.type?.label,
-                                p.host.takeIf { it.isNotBlank() },
-                                "jetzt aus (von der App)".takeIf { p.id in offPlugs },
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(Icons.Filled.Edit, "Bearbeiten")
-                }
+                PlugRow(p, offByApp = p.id in offPlugs, onEdit = { editing = p })
+                HorizontalDivider()
             }
             OutlinedButton(onClick = { editing = PlugConfig(name = if (plugs.isEmpty()) "Zuhause" else "") }) {
                 Icon(Icons.Filled.Add, null)
@@ -305,6 +289,97 @@ private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive
                 Text("Steckdose hinzufügen")
             }
         }
+    }
+}
+
+/** Eine Steckdose in der Liste, mit Testschalter und Ladetest. */
+@Composable
+private fun PlugRow(p: PlugConfig, offByApp: Boolean, onEdit: () -> Unit) {
+    val ctx = LocalContext.current
+    val s = ctx.container.settings
+    val scope = rememberCoroutineScope()
+    var state by remember(p) { mutableStateOf<Boolean?>(null) }
+    var busy by remember(p) { mutableStateOf(true) }
+    var message by remember(p) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(p) {
+        state = SmartPlug.state(p)
+        busy = false
+    }
+
+    fun switchTo(on: Boolean) {
+        busy = true
+        message = null
+        scope.launch {
+            when (val r = SmartPlug.set(p, on)) {
+                SmartPlug.Result.Ok -> {
+                    if (on) s.setPlugOff(p.id, false)
+                    state = SmartPlug.state(p) ?: on
+                    message = if (on) "Eingeschaltet." else "Ausgeschaltet."
+                }
+                is SmartPlug.Result.Error -> message = r.message
+            }
+            busy = false
+        }
+    }
+
+    /** Aus, kurz warten, prüfen ob das Handy noch lädt, wieder ein. */
+    fun chargeTest() {
+        busy = true
+        message = "Test läuft …"
+        scope.launch {
+            val before = BatteryState.current(ctx)
+            val r = SmartPlug.set(p, on = false)
+            if (r is SmartPlug.Result.Error) {
+                message = r.message
+                busy = false
+                return@launch
+            }
+            state = false
+            delay(8000)
+            val after = BatteryState.current(ctx)
+            val back = SmartPlug.set(p, on = true)
+            state = SmartPlug.state(p) ?: (back == SmartPlug.Result.Ok)
+            if (back == SmartPlug.Result.Ok) s.setPlugOff(p.id, false)
+            message = when {
+                back is SmartPlug.Result.Error -> "Ausschalten hat geklappt, Wiedereinschalten nicht: ${back.message}"
+                before == null || !before.isPlugged ->
+                    "Die Steckdose hat aus- und wieder eingeschaltet. Für den vollständigen Test das Handy daran laden."
+                after != null && !after.isPlugged ->
+                    "Funktioniert: Beim Ausschalten hat das Handy aufgehört zu laden, jetzt ist die Steckdose wieder an."
+                else -> "Die Steckdose hat geschaltet, aber das Handy hat weiter geladen. Hängt das Ladegerät an dieser Steckdose?"
+            }
+            busy = false
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(onClick = onEdit)) {
+                Text(p.title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    listOfNotNull(
+                        p.type?.label,
+                        p.host.takeIf { it.isNotBlank() },
+                        when (state) { true -> "an"; false -> "aus"; null -> if (busy) null else "Zustand unbekannt" },
+                        "von der App ausgeschaltet".takeIf { offByApp },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Switch(checked = state == true, enabled = !busy, onCheckedChange = { switchTo(it) })
+            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Bearbeiten") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = !busy, onClick = { chargeTest() }) { Text("Ladetest") }
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch { state = SmartPlug.state(p); message = if (state == null) "Steckdose nicht erreichbar oder Zustand nicht abfragbar." else null; busy = false }
+            }) { Text("Zustand abfragen") }
+        }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

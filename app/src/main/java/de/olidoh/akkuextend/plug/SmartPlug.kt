@@ -130,6 +130,41 @@ object SmartPlug {
         }
     }
 
+    /** Aktueller Schaltzustand: true = an, false = aus, null = unbekannt bzw. nicht erreichbar */
+    suspend fun state(cfg: PlugConfig): Boolean? = withContext(Dispatchers.IO) {
+        val type = cfg.type ?: return@withContext null
+        if (!cfg.isComplete) return@withContext null
+        try {
+            fun flag(body: String, key: String): Boolean? =
+                Regex("\"$key\"\\s*:\\s*\"?(true|false|on|off|1|0)\"?", RegexOption.IGNORE_CASE).find(body)
+                    ?.groupValues?.get(1)?.lowercase()?.let { it == "true" || it == "on" || it == "1" }
+            when (type) {
+                Type.SHELLY_GEN1 -> flag(get(base(cfg) + "/relay/${channel(cfg)}", cfg.basicAuth()).body, "ison")
+                Type.SHELLY_GEN2 -> flag(get(base(cfg) + "/rpc/Switch.GetStatus?id=${channel(cfg)}", null).body, "output")
+                Type.TASMOTA -> {
+                    val auth = if (cfg.password.isNotBlank()) "&user=${enc(cfg.user.ifBlank { "admin" })}&password=${enc(cfg.password)}" else ""
+                    flag(get(base(cfg) + "/cm?cmnd=Power$auth", null).body, "POWER\\d*")
+                }
+                Type.MYSTROM -> flag(get(base(cfg) + "/report", null).body, "relay")
+                Type.ESPHOME -> {
+                    val body = get(base(cfg) + "/switch/${cfg.device.trim()}", null).body
+                    flag(body, "value") ?: flag(body, "state")
+                }
+                Type.FRITZ -> {
+                    val (r, body) = fritzCommand(cfg, "getswitchstate")
+                    if (r != Result.Ok) null else when (body.trim()) { "1" -> true; "0" -> false; else -> null }
+                }
+                Type.HOME_ASSISTANT -> {
+                    val r = request(base(cfg) + "/api/states/${cfg.device.trim()}", "GET", "Bearer ${cfg.password.trim()}", null, null)
+                    if (r.code !in 200..299) null else flag(r.body, "state")
+                }
+                Type.CUSTOM -> null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     sealed interface Identity {
         /** Gerät antwortet und hat diese MAC */
         data class Mac(val mac: String) : Identity
@@ -168,19 +203,23 @@ object SmartPlug {
 
     // --- FRITZ!Box (AHA-HTTP-Schnittstelle) ---
 
-    private fun fritz(cfg: PlugConfig, on: Boolean): Result {
+    private fun fritz(cfg: PlugConfig, on: Boolean): Result = fritzCommand(cfg, if (on) "setswitchon" else "setswitchoff").first
+
+    /** Meldet sich an, führt den Befehl aus und gibt Ergebnis und Antworttext zurück. */
+    private fun fritzCommand(cfg: PlugConfig, cmd: String): Pair<Result, String> {
         val base = base(cfg)
         val login = get("$base/login_sid.lua?version=2", null).body
-        val challenge = tag(login, "Challenge") ?: return Result.Error("Keine FRITZ!Box unter ${cfg.host} gefunden.")
+        val challenge = tag(login, "Challenge") ?: return Result.Error("Keine FRITZ!Box unter ${cfg.host} gefunden.") to ""
         val response = if (challenge.startsWith("2$")) pbkdf2Response(challenge, cfg.password) else md5Response(challenge, cfg.password)
         val user = cfg.user.ifBlank { tag(login, "User") ?: "" }
         val sidXml = get("$base/login_sid.lua?version=2&username=${enc(user)}&response=${enc(response)}", null).body
         val sid = tag(sidXml, "SID")
-        if (sid == null || sid.all { it == '0' }) return Result.Error("Anmeldung an der FRITZ!Box fehlgeschlagen. Bitte Benutzer und Passwort prüfen.")
+        if (sid == null || sid.all { it == '0' }) return Result.Error("Anmeldung an der FRITZ!Box fehlgeschlagen. Bitte Benutzer und Passwort prüfen.") to ""
         val ain = enc(cfg.device.replace(" ", ""))
-        val r = get("$base/webservices/homeautoswitch.lua?ain=$ain&switchcmd=" + (if (on) "setswitchon" else "setswitchoff") + "&sid=$sid", null)
+        val r = get("$base/webservices/homeautoswitch.lua?ain=$ain&switchcmd=$cmd&sid=$sid", null)
         runCatching { get("$base/login_sid.lua?version=2&logout=1&sid=$sid", null) }
-        return if (r.code == 400 || r.code == 500) Result.Error("Die FRITZ!Box kennt die AIN ${cfg.device} nicht.") else check(r)
+        val result = if (r.code == 400 || r.code == 500) Result.Error("Die FRITZ!Box kennt die AIN ${cfg.device} nicht.") else check(r)
+        return result to r.body
     }
 
     private fun tag(xml: String, name: String): String? =
