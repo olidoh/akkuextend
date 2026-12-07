@@ -19,6 +19,10 @@ on:
         description: 'Zu Google Play hochladen (aus = nur pruefen)'
         type: boolean
         default: true
+      probelauf:
+        description: 'Probelauf: hochladen und von Google pruefen lassen, aber nicht veroeffentlichen'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,4 +99,4 @@ jobs:
             --apk "${{ steps.apk.outputs.file }}" \
             --version-code "${{ steps.ver.outputs.code }}" \
             --release-name "${{ steps.ver.outputs.name }}" \
-            --track "${{ inputs.track }}"
+            --track "${{ inputs.track }}" ${{ inputs.probelauf && '--nur-pruefen' || '' }}

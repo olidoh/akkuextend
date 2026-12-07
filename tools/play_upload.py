@@ -23,6 +23,8 @@ def main():
     p.add_argument("--version-code", required=True, type=int)
     p.add_argument("--release-name", required=True)
     p.add_argument("--track", default="production")
+    p.add_argument("--nur-pruefen", action="store_true",
+                   help="Probelauf: hochladen und von Google pruefen lassen, dann verwerfen (nichts wird veroeffentlicht)")
     a = p.parse_args()
 
     info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
@@ -50,6 +52,13 @@ def main():
             body={"track": a.track, "releases": [{
                 "name": a.release_name, "versionCodes": [str(a.version_code)], "status": "completed"}]},
         ).execute()
+
+        if a.nur_pruefen:
+            edits.validate(packageName=a.package, editId=edit_id).execute()
+            edits.delete(packageName=a.package, editId=edit_id).execute()
+            print(f"Probelauf OK: Google hat das Release {a.release_name} ({a.version_code}) fuer Track "
+                  f"'{a.track}' akzeptiert. Verworfen, nichts veroeffentlicht.")
+            return
 
         try:
             edits.commit(packageName=a.package, editId=edit_id).execute()
