@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -145,7 +146,18 @@ fun MainScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ModTopBar(title = { Text("AkkuExtend") })
+        ModTopBar(
+            title = { Text("AkkuExtend") },
+            actions = {
+                IconButton(onClick = {
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(MANUAL_URL)))
+                    }
+                }) {
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Anleitung")
+                }
+            },
+        )
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -617,3 +629,6 @@ private fun SettingsCard(title: String, icon: ImageVector, content: @Composable 
         }
     }
 }
+
+/** Anleitung auf der Projektseite */
+private const val MANUAL_URL = "https://olidoh.github.io/akkuextend/"
