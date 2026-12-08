@@ -290,15 +290,16 @@ class ChargeService : Service() {
                     is SmartPlug.Result.Error -> { plugError = "${p.title}: ${r.message}"; continue }
                     SmartPlug.Result.Ok -> {}
                 }
+                // Sofort vormerken: Wird die App während der Prüfung beendet, schaltet sie die Steckdose später sicher wieder ein
+                s.setPlugOff(p.id, true)
                 // Prüfen, ob das Handy wirklich an dieser Steckdose hing
                 delay(CHECK_DELAY_MS)
                 val after = BatteryState.current(this)
                 if (after != null && after.isPlugged) {
-                    SmartPlug.set(p, on = true)
+                    if (SmartPlug.set(p, on = true) == SmartPlug.Result.Ok) s.setPlugOff(p.id, false)
                     wrongPlugs += p.id
                     continue
                 }
-                s.setPlugOff(p.id, true)
                 switchedNow = p
                 break
             }
@@ -320,7 +321,7 @@ class ChargeService : Service() {
             hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"
             here.isEmpty() -> "Keine Steckdose in diesem WLAN · jetzt ${state.level} %"
             state.isCharging -> "$hereNames: lädt bis $limit % · jetzt ${state.level} %"
-            else -> "$hereNames aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
+            else -> "$hereNames schaltet bei $limit % ab · jetzt ${state.level} %"
         }
     }
 

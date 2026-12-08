@@ -370,7 +370,8 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, onEdit: () -> Unit) {
     fun chargeTest() {
         busy = true
         message = "Test läuft …"
-        scope.launch {
+        // Im App-Bereich laufen lassen, damit der Test auch beim Verlassen der Ansicht zu Ende läuft
+        ctx.container.scope.launch {
             val before = BatteryState.current(ctx)
             val r = SmartPlug.set(p, on = false)
             if (r is SmartPlug.Result.Error) {
@@ -378,6 +379,8 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, onEdit: () -> Unit) {
                 busy = false
                 return@launch
             }
+            // Vormerken: Bricht der Test ab, schaltet der Dienst die Steckdose beim Wiedereinschaltwert wieder ein
+            s.setPlugOff(p.id, true)
             state = false
             delay(8000)
             val after = BatteryState.current(ctx)
