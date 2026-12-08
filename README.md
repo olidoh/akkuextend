@@ -32,12 +32,19 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   werden wieder eingeschaltet, sobald der Akku unter „Wieder laden ab“ liegt und die Steckdose erreichbar ist
   (auch direkt beim Wechsel ins WLAN).
 
+  Von Hand ausgeschaltete Steckdosen bleiben aus, außer die Option „Unter … % Steckdose immer einschalten“ ist an
+  (Prüfung alle 5 Minuten und nach jedem WLAN-Wechsel). Die Statusmeldung nennt nur die Steckdose im aktuellen WLAN,
+  in fremden WLANs läuft sie über den unauffälligen Kanal „Status ohne Steckdose“.
+
   Ist keine passende Steckdose erreichbar, kommt die Erinnerung zum Abstecken.
 
   Achtung beim Kauf: Steckdosen mit „Matter“ oder „Tuya“ ohne Tasmota lassen sich nur über Home Assistant schalten.
 - **Ohne Root und ohne Steckdose**: Beim Limit kommt eine Benachrichtigung mit Ton und Vibration („bitte abstecken“).
   Außerdem zeigt die App, wo der eingebaute Akkuschutz des Herstellers zu finden ist
   (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.
+
+**Pausieren** (1/3/8/24 h) gibt das Laden vorübergehend frei. Ist die App ausgeschaltet, meldet sie sich beim Betreten
+eines WLANs, wenn der Akku unter dem eingestellten Wert liegt (Standard 40 %).
 
 Die Überwachung läuft als Vordergrunddienst mit einer dauerhaften, leisen Benachrichtigung und startet nach dem Neustart
 automatisch wieder. Wird das Ladelimit ausgeschaltet, gibt die App das Laden sofort wieder frei.
