@@ -62,8 +62,8 @@ class ChargeService : Service() {
     private var herePlugs: Set<String>? = null
     private var herePlugsFor: List<PlugConfig>? = null
     private var herePlugsAt = 0L
-    /** Zweite Zeile der Statusmeldung, z. B. „Zuhause noch aus“ */
-    private var statusDetail: String? = null
+    /** Keine Steckdose im aktuellen WLAN: Statusmeldung ganz unauffällig (ohne Symbol in der Statusleiste) */
+    private var quietStatus = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private val receiver = object : BroadcastReceiver() {
@@ -190,7 +190,7 @@ class ChargeService : Service() {
         if (plugs.isEmpty() && s.offPlugs.value.isNotEmpty()) turnPlugsBackOn(s, throttled = true)
         if (!state.isPlugged) wrongPlugs.clear()
 
-        statusDetail = null
+        quietStatus = false
         val text = when {
             plugs.isNotEmpty() -> plugStep(plugs, state, limit, resume)
             wanted == null -> {
@@ -227,10 +227,10 @@ class ChargeService : Service() {
                 else "Limit $limit % aktiv · jetzt ${state.level} %"
             }
         }
-        val full = text + "\n" + statusDetail.orEmpty()
+        val full = "$quietStatus|$text"
         if (full != lastText) {
             lastText = full
-            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, statusDetail))
+            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, quietStatus))
         }
     }
 
@@ -307,22 +307,18 @@ class ChargeService : Service() {
         // Klappt das Ausschalten nicht, wenigstens erinnern
         if (switchedNow == null) checkAlarm(c.battery.value ?: state, limit)
 
-        // Statusmeldung: die Steckdose(n) im aktuellen WLAN nennen, ausgeschaltete von anderen Orten nur als Zusatz
+        // Statusmeldung: nur die Steckdose(n) im aktuellen WLAN; in fremden Netzen ganz unauffällig
         val here = reachablePlugs(plugs) + listOfNotNull(switchedNow?.id)
         val offIds = s.offPlugs.value
         val hereOff = plugs.filter { it.id in here && it.id in offIds }
-        val elsewhereOff = plugs.filter { it.id !in here && it.id in offIds }
         val hereNames = plugs.filter { it.id in here }.joinToString { it.title }
-        if (elsewhereOff.isNotEmpty()) {
-            statusDetail = elsewhereOff.joinToString { it.title } +
-                (if (elsewhereOff.size == 1) " ist" else " sind") + " noch aus, wieder an ab $resume % sobald erreichbar"
-        }
+        quietStatus = here.isEmpty() && !(state.isPlugged && state.level >= limit)
         return when {
             switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
             state.isPlugged && state.level >= limit && plugError != null -> plugError!!
             state.isPlugged && state.level >= limit -> "Limit erreicht, keine passende Steckdose erreichbar: bitte abstecken"
             hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"
-            here.isEmpty() -> "Keine Steckdose in diesem Netz · Erinnerung bei $limit % (jetzt ${state.level} %)"
+            here.isEmpty() -> "Keine Steckdose in diesem WLAN · jetzt ${state.level} %"
             state.isCharging -> "$hereNames: lädt bis $limit % · jetzt ${state.level} %"
             else -> "$hereNames aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
         }
@@ -395,11 +391,11 @@ class ChargeService : Service() {
         }
     }
 
-    private fun buildStatus(text: String, detail: String? = null): Notification =
-        NotificationCompat.Builder(this, AkkuApp.STATUS_CHANNEL)
+    private fun buildStatus(text: String, quiet: Boolean = false): Notification =
+        NotificationCompat.Builder(this, if (quiet) AkkuApp.QUIET_CHANNEL else AkkuApp.STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_battery)
             .setContentTitle(text)
-            .apply { if (detail != null) setContentText(detail) }
+            .setPriority(if (quiet) NotificationCompat.PRIORITY_MIN else NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)

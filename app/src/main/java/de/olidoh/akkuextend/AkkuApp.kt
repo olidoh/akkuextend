@@ -27,6 +27,12 @@ class AkkuApp : Application() {
             }
         )
         nm.createNotificationChannel(
+            NotificationChannel(QUIET_CHANNEL, "Status ohne Steckdose", NotificationManager.IMPORTANCE_MIN).apply {
+                description = "Ruhige Anzeige ohne Symbol in der Statusleiste, wenn im aktuellen WLAN keine Steckdose eingerichtet ist"
+                setShowBadge(false)
+            }
+        )
+        nm.createNotificationChannel(
             NotificationChannel(HINT_CHANNEL, "Hinweis: App ausgeschaltet", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Hinweis beim Betreten eines WLANs, wenn AkkuExtend aus ist und der Akku niedrig"
             }
@@ -43,6 +49,7 @@ class AkkuApp : Application() {
     companion object {
         const val STATUS_CHANNEL = "status"
         const val ALARM_CHANNEL = "alarm"
+        const val QUIET_CHANNEL = "quiet"
         const val HINT_CHANNEL = "hint"
     }
 }
