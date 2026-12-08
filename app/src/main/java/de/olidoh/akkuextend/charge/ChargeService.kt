@@ -25,6 +25,8 @@ import de.olidoh.akkuextend.plug.SmartPlug
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -56,6 +58,12 @@ class ChargeService : Service() {
     /** Letzte Prüfung je Steckdose für „unter dem Wiedereinschaltwert immer einschalten“ */
     private val alwaysOnChecks = mutableMapOf<String, Long>()
     private var plugError: String? = null
+    /** Steckdosen, die im aktuellen WLAN erreichbar sind (null = noch nicht geprüft) */
+    private var herePlugs: Set<String>? = null
+    private var herePlugsFor: List<PlugConfig>? = null
+    private var herePlugsAt = 0L
+    /** Zweite Zeile der Statusmeldung, z. B. „Zuhause noch aus“ */
+    private var statusDetail: String? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private val receiver = object : BroadcastReceiver() {
@@ -93,8 +101,13 @@ class ChargeService : Service() {
                     delay(3000)
                     plugAttempts.clear()
                     alwaysOnChecks.clear()
+                    herePlugs = null
                     evaluate()
                 }
+            }
+            override fun onLost(network: Network) {
+                herePlugs = null
+                evaluate()
             }
         }
         runCatching {
@@ -177,6 +190,7 @@ class ChargeService : Service() {
         if (plugs.isEmpty() && s.offPlugs.value.isNotEmpty()) turnPlugsBackOn(s, throttled = true)
         if (!state.isPlugged) wrongPlugs.clear()
 
+        statusDetail = null
         val text = when {
             plugs.isNotEmpty() -> plugStep(plugs, state, limit, resume)
             wanted == null -> {
@@ -213,10 +227,41 @@ class ChargeService : Service() {
                 else "Limit $limit % aktiv · jetzt ${state.level} %"
             }
         }
-        if (text != lastText) {
-            lastText = text
-            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text))
+        val full = text + "\n" + statusDetail.orEmpty()
+        if (full != lastText) {
+            lastText = full
+            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, statusDetail))
         }
+    }
+
+    /**
+     * Welche Steckdosen sind im aktuellen WLAN erreichbar? Wird nach jedem Netzwechsel einmal neu geprüft
+     * (alle gleichzeitig), damit die Statusmeldung die Steckdose vor Ort nennt und nicht eine von woanders.
+     */
+    private suspend fun reachablePlugs(plugs: List<PlugConfig>): Set<String> {
+        val now = System.currentTimeMillis()
+        val cached = herePlugs
+        val fresh = herePlugsFor?.map { it.id } == plugs.map { it.id } &&
+            (cached?.isNotEmpty() == true || now - herePlugsAt < ALWAYS_ON_INTERVAL_MS)
+        if (cached != null && fresh) return cached
+        // Alle gleichzeitig fragen, die gelernten Geräte-IDs danach nacheinander speichern
+        val ids = kotlinx.coroutines.coroutineScope {
+            plugs.map { p -> async { p to SmartPlug.identify(p) } }.awaitAll()
+        }
+        val found = ids.filter { (p, id) ->
+            when (id) {
+                SmartPlug.Identity.Unreachable -> false
+                SmartPlug.Identity.NotSupported -> true
+                is SmartPlug.Identity.Mac -> when {
+                    p.mac.isBlank() -> { c.settings.savePlug(p.copy(mac = id.mac)); true }
+                    else -> p.mac.equals(id.mac, ignoreCase = true)
+                }
+            }
+        }.map { it.first.id }.toSet()
+        herePlugs = found
+        herePlugsFor = plugs
+        herePlugsAt = now
+        return found
     }
 
     /**
@@ -259,17 +304,27 @@ class ChargeService : Service() {
             }
         }
 
-        val off = plugs.filter { it.id in s.offPlugs.value }
         // Klappt das Ausschalten nicht, wenigstens erinnern
         if (switchedNow == null) checkAlarm(c.battery.value ?: state, limit)
+
+        // Statusmeldung: die Steckdose(n) im aktuellen WLAN nennen, ausgeschaltete von anderen Orten nur als Zusatz
+        val here = reachablePlugs(plugs) + listOfNotNull(switchedNow?.id)
+        val offIds = s.offPlugs.value
+        val hereOff = plugs.filter { it.id in here && it.id in offIds }
+        val elsewhereOff = plugs.filter { it.id !in here && it.id in offIds }
+        val hereNames = plugs.filter { it.id in here }.joinToString { it.title }
+        if (elsewhereOff.isNotEmpty()) {
+            statusDetail = elsewhereOff.joinToString { it.title } +
+                (if (elsewhereOff.size == 1) " ist" else " sind") + " noch aus, wieder an ab $resume % sobald erreichbar"
+        }
         return when {
-            off.isNotEmpty() && !state.isPlugged || switchedNow != null ->
-                "${(switchedNow ?: off.first()).title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
+            switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
             state.isPlugged && state.level >= limit && plugError != null -> plugError!!
             state.isPlugged && state.level >= limit -> "Limit erreicht, keine passende Steckdose erreichbar: bitte abstecken"
-            state.isCharging -> "Lädt bis $limit % · jetzt ${state.level} %"
-            off.isNotEmpty() -> "${off.first().title} aus · wieder an ab $resume % (jetzt ${state.level} %)"
-            else -> "Steckdose schaltet bei $limit % ab · jetzt ${state.level} %"
+            hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"
+            here.isEmpty() -> "Keine Steckdose in diesem Netz · Erinnerung bei $limit % (jetzt ${state.level} %)"
+            state.isCharging -> "$hereNames: lädt bis $limit % · jetzt ${state.level} %"
+            else -> "$hereNames aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
         }
     }
 
@@ -340,10 +395,11 @@ class ChargeService : Service() {
         }
     }
 
-    private fun buildStatus(text: String): Notification =
+    private fun buildStatus(text: String, detail: String? = null): Notification =
         NotificationCompat.Builder(this, AkkuApp.STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_battery)
             .setContentTitle(text)
+            .apply { if (detail != null) setContentText(detail) }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
