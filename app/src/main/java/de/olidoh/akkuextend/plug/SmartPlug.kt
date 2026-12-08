@@ -80,8 +80,8 @@ data class PlugConfig(
 object SmartPlug {
 
     enum class Type(val label: String, val hint: String) {
-        SHELLY_GEN1("Shelly Gen1 (z. B. Plug S)", "Benutzer und Passwort nur, wenn der Zugangsschutz an ist."),
-        SHELLY_GEN2("Shelly Plus / Pro / Gen3 / Gen4", "Zugangsschutz (Passwort) in der Shelly-Weboberfläche bitte aus lassen."),
+        SHELLY_GEN1("Shelly Gen1 (z. B. Plug S)", "Benutzer und Passwort nur, wenn der Zugangsschutz an ist. Die App erkennt die Shelly-Generation selbst."),
+        SHELLY_GEN2("Shelly Plus / Pro / Gen3 / Gen4", "Kanal leer lassen (bei Plugs immer 0). Passwort nur, wenn in der Shelly-App der Zugangsschutz an ist; Benutzer leer lassen (immer „admin“)."),
         TASMOTA("Tasmota (z. B. Nous, Delock, Gosund)", "Benutzer „admin“ und Passwort nur, wenn ein Web-Passwort gesetzt ist."),
         MYSTROM("myStrom Switch", ""),
         ESPHOME("ESPHome", "Braucht die Komponente „web_server“. Schalter-ID = Name des Schalters in Kleinbuchstaben mit _ (z. B. relay)."),
@@ -97,7 +97,7 @@ object SmartPlug {
         data class Error(val message: String) : Result
     }
 
-    private class HttpResult(val code: Int, val body: String)
+    private class HttpResult(val code: Int, val body: String, val authenticate: String? = null)
 
     /** Steckdose ein- (true) oder ausschalten (false). */
     suspend fun set(cfg: PlugConfig, on: Boolean): Result = withContext(Dispatchers.IO) {
@@ -105,8 +105,9 @@ object SmartPlug {
         if (!cfg.isComplete) return@withContext Result.Error("Bitte die Angaben zur Steckdose vollständig eintragen.")
         try {
             when (type) {
-                Type.SHELLY_GEN1 -> check(get(base(cfg) + "/relay/${channel(cfg)}?turn=" + onOff(on), cfg.basicAuth()))
-                Type.SHELLY_GEN2 -> check(get(base(cfg) + "/rpc/Switch.Set?id=${channel(cfg)}&on=$on", null))
+                Type.SHELLY_GEN1, Type.SHELLY_GEN2 ->
+                    if (shellyRpc(cfg)) check(shellyGet(cfg, "/rpc/Switch.Set?id=${channel(cfg)}&on=$on"))
+                    else check(get(base(cfg) + "/relay/${channel(cfg)}?turn=" + onOff(on), cfg.basicAuth()))
                 Type.TASMOTA -> {
                     val auth = if (cfg.password.isNotBlank()) "&user=${enc(cfg.user.ifBlank { "admin" })}&password=${enc(cfg.password)}" else ""
                     val r = get(base(cfg) + "/cm?cmnd=Power%20" + (if (on) "On" else "Off") + auth, null)
@@ -139,8 +140,9 @@ object SmartPlug {
                 Regex("\"$key\"\\s*:\\s*\"?(true|false|on|off|1|0)\"?", RegexOption.IGNORE_CASE).find(body)
                     ?.groupValues?.get(1)?.lowercase()?.let { it == "true" || it == "on" || it == "1" }
             when (type) {
-                Type.SHELLY_GEN1 -> flag(get(base(cfg) + "/relay/${channel(cfg)}", cfg.basicAuth()).body, "ison")
-                Type.SHELLY_GEN2 -> flag(get(base(cfg) + "/rpc/Switch.GetStatus?id=${channel(cfg)}", null).body, "output")
+                Type.SHELLY_GEN1, Type.SHELLY_GEN2 ->
+                    if (shellyRpc(cfg)) flag(shellyGet(cfg, "/rpc/Switch.GetStatus?id=${channel(cfg)}").body, "output")
+                    else flag(get(base(cfg) + "/relay/${channel(cfg)}", cfg.basicAuth()).body, "ison")
                 Type.TASMOTA -> {
                     val auth = if (cfg.password.isNotBlank()) "&user=${enc(cfg.user.ifBlank { "admin" })}&password=${enc(cfg.password)}" else ""
                     flag(get(base(cfg) + "/cm?cmnd=Power$auth", null).body, "POWER\\d*")
@@ -253,6 +255,56 @@ object SmartPlug {
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
+    // --- Shelly ---
+
+    /** Generation je Adresse: true = Gen2 oder neuer (RPC), false = Gen1. Wird beim ersten Kontakt über /shelly erkannt. */
+    private val shellyGen = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    private fun shellyRpc(cfg: PlugConfig): Boolean {
+        val key = base(cfg)
+        shellyGen[key]?.let { return it }
+        val r = get("$key/shelly", null)
+        if (r.code !in 200..299) return cfg.type == Type.SHELLY_GEN2
+        val gen = Regex("\"gen\"\\s*:\\s*(\\d+)").find(r.body)?.groupValues?.get(1)?.toIntOrNull()
+        val rpc = gen != null && gen >= 2
+        shellyGen[key] = rpc
+        return rpc
+    }
+
+    /** RPC-Aufruf bei Shelly Gen2+, mit Digest-Anmeldung (SHA-256, Benutzer „admin“), falls der Zugangsschutz an ist. */
+    private fun shellyGet(cfg: PlugConfig, path: String): HttpResult {
+        val url = base(cfg) + path
+        val first = get(url, null)
+        if (first.code != 401 || cfg.password.isBlank()) return first
+        val challenge = first.authenticate ?: return first
+        val auth = digest(challenge, "GET", URL(url).file, cfg.user.ifBlank { "admin" }, cfg.password) ?: return first
+        return get(url, auth)
+    }
+
+    private fun digest(header: String, method: String, uri: String, user: String, password: String): String? {
+        if (!header.trimStart().startsWith("Digest", ignoreCase = true)) return null
+        val params = Regex("(\\w+)=(\"([^\"]*)\"|[^,\\s]+)").findAll(header).associate {
+            it.groupValues[1].lowercase() to it.groupValues[3].ifEmpty { it.groupValues[2] }
+        }
+        val realm = params["realm"] ?: return null
+        val nonce = params["nonce"] ?: return null
+        val algorithm = params["algorithm"] ?: "MD5"
+        val md = when (algorithm.uppercase()) { "SHA-256" -> "SHA-256"; "MD5" -> "MD5"; else -> return null }
+        fun h(x: String) = MessageDigest.getInstance(md).digest(x.toByteArray()).toHex()
+        val cnonce = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        val nc = "00000001"
+        val ha1 = h("$user:$realm:$password")
+        val ha2 = h("$method:$uri")
+        val qop = params["qop"]?.split(',')?.map { it.trim() }?.firstOrNull { it == "auth" }
+        val response = if (qop != null) h("$ha1:$nonce:$nc:$cnonce:$qop:$ha2") else h("$ha1:$nonce:$ha2")
+        return buildString {
+            append("Digest username=\"$user\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", ")
+            append("algorithm=$algorithm, response=\"$response\"")
+            if (qop != null) append(", qop=$qop, nc=$nc, cnonce=\"$cnonce\"")
+            params["opaque"]?.let { append(", opaque=\"$it\"") }
+        }
+    }
+
     // --- HTTP ---
 
     private fun get(url: String, auth: String?) = request(url, "GET", auth, null, null)
@@ -274,7 +326,7 @@ object SmartPlug {
             val text = runCatching {
                 (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }
             }.getOrNull().orEmpty()
-            return HttpResult(code, text)
+            return HttpResult(code, text, conn.getHeaderField("WWW-Authenticate"))
         } finally {
             conn.disconnect()
         }

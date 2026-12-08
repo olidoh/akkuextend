@@ -505,6 +505,8 @@ private fun PlugEditor(saved: PlugConfig, isNew: Boolean, onSave: (PlugConfig) -
                     Field(if (type == SmartPlug.Type.FRITZ) "Benutzer (leer = Standard)" else "Benutzer (optional)", draft.user) { draft = draft.copy(user = it) }
                     Field(if (type == SmartPlug.Type.FRITZ) "Passwort" else "Passwort (optional)", draft.password, secret = true) { draft = draft.copy(password = it) }
                 }
+                SmartPlug.Type.SHELLY_GEN2 ->
+                    Field("Passwort (nur bei Zugangsschutz)", draft.password, secret = true) { draft = draft.copy(password = it) }
                 SmartPlug.Type.HOME_ASSISTANT -> Field("Zugriffstoken", draft.password, secret = true) { draft = draft.copy(password = it) }
                 else -> {}
             }
@@ -534,12 +536,23 @@ private fun PlugEditor(saved: PlugConfig, isNew: Boolean, onSave: (PlugConfig) -
 
 @Composable
 private fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+    var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (secret && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (secret) {
+            {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (visible) "Passwort verbergen" else "Passwort anzeigen",
+                    )
+                }
+            }
+        } else null,
         modifier = Modifier.fillMaxWidth(),
     )
 }

@@ -17,7 +17,7 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   | Typ | Schnittstelle |
   |---|---|
   | Shelly Gen1 (Plug S u. a.) | `GET /relay/<kanal>?turn=on\|off`, optional Basic-Auth |
-  | Shelly Plus / Pro / Gen3 / Gen4 | `GET /rpc/Switch.Set?id=<kanal>&on=true\|false` |
+  | Shelly Plus / Pro / Gen3 / Gen4 | `GET /rpc/Switch.Set?id=<kanal>&on=true\|false`, optional Digest-Anmeldung (SHA-256, `admin`); Generation wird über `/shelly` erkannt |
   | Tasmota (Nous, Delock, Gosund …) | `GET /cm?cmnd=Power On\|Off`, optional Web-Passwort |
   | myStrom Switch | `GET /relay?state=1\|0` |
   | ESPHome (`web_server`) | `POST /switch/<id>/turn_on\|turn_off` |
