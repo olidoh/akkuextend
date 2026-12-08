@@ -80,8 +80,10 @@ data class PlugConfig(
 object SmartPlug {
 
     enum class Type(val label: String, val hint: String) {
-        SHELLY_GEN1("Shelly Gen1 (z. B. Plug S)", "Benutzer und Passwort nur, wenn der Zugangsschutz an ist. Die App erkennt die Shelly-Generation selbst."),
-        SHELLY_GEN2("Shelly Plus / Pro / Gen3 / Gen4", "Kanal leer lassen (bei Plugs immer 0). Passwort nur, wenn in der Shelly-App der Zugangsschutz an ist; Benutzer leer lassen (immer „admin“)."),
+        /** Alle Shelly-Generationen; die App erkennt Gen1 bzw. Gen2+ selbst über /shelly. */
+        SHELLY_GEN1("Shelly Gen1, Gen2 (Plus/Pro), Gen3, Gen4", "Für alle Shelly-Steckdosen von Gen1 bis Gen4 (z. B. Plug S, Plug S Gen3, Plug M Gen3), die App erkennt die Generation selbst. Kanal leer lassen. Benutzer und Passwort nur, wenn in der Shelly-App der Zugangsschutz an ist; Benutzer kann leer bleiben (admin)."),
+        /** Früherer eigener Typ für Gen2+, bleibt für bestehende Einträge erhalten, wird aber nicht mehr zur Auswahl angeboten. */
+        SHELLY_GEN2("Shelly Gen1, Gen2 (Plus/Pro), Gen3, Gen4", "Für alle Shelly-Steckdosen von Gen1 bis Gen4 (z. B. Plug S, Plug S Gen3, Plug M Gen3), die App erkennt die Generation selbst. Kanal leer lassen. Benutzer und Passwort nur, wenn in der Shelly-App der Zugangsschutz an ist; Benutzer kann leer bleiben (admin)."),
         TASMOTA("Tasmota (z. B. Nous, Delock, Gosund)", "Benutzer „admin“ und Passwort nur, wenn ein Web-Passwort gesetzt ist."),
         MYSTROM("myStrom Switch", ""),
         ESPHOME("ESPHome", "Braucht die Komponente „web_server“. Schalter-ID = Name des Schalters in Kleinbuchstaben mit _ (z. B. relay)."),

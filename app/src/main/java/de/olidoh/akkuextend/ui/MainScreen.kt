@@ -469,7 +469,7 @@ private fun PlugEditor(saved: PlugConfig, isNew: Boolean, onSave: (PlugConfig) -
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Field("Name, z. B. Zuhause oder Büro", draft.name) { draft = draft.copy(name = it) }
         Text("Typ", style = MaterialTheme.typography.titleSmall)
-        SmartPlug.Type.entries.forEach { t ->
+        SmartPlug.Type.entries.filter { it != SmartPlug.Type.SHELLY_GEN2 || type == it }.forEach { t ->
             Row(Modifier.fillMaxWidth().clickable { draft = draft.copy(type = t) }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = type == t, onClick = { draft = draft.copy(type = t) })
                 Text(t.label, style = MaterialTheme.typography.bodyMedium)
@@ -501,12 +501,10 @@ private fun PlugEditor(saved: PlugConfig, isNew: Boolean, onSave: (PlugConfig) -
                 else -> {}
             }
             when (type) {
-                SmartPlug.Type.SHELLY_GEN1, SmartPlug.Type.TASMOTA, SmartPlug.Type.FRITZ, SmartPlug.Type.CUSTOM -> {
+                SmartPlug.Type.SHELLY_GEN1, SmartPlug.Type.SHELLY_GEN2, SmartPlug.Type.TASMOTA, SmartPlug.Type.FRITZ, SmartPlug.Type.CUSTOM -> {
                     Field(if (type == SmartPlug.Type.FRITZ) "Benutzer (leer = Standard)" else "Benutzer (optional)", draft.user) { draft = draft.copy(user = it) }
                     Field(if (type == SmartPlug.Type.FRITZ) "Passwort" else "Passwort (optional)", draft.password, secret = true) { draft = draft.copy(password = it) }
                 }
-                SmartPlug.Type.SHELLY_GEN2 ->
-                    Field("Passwort (nur bei Zugangsschutz)", draft.password, secret = true) { draft = draft.copy(password = it) }
                 SmartPlug.Type.HOME_ASSISTANT -> Field("Zugriffstoken", draft.password, secret = true) { draft = draft.copy(password = it) }
                 else -> {}
             }
