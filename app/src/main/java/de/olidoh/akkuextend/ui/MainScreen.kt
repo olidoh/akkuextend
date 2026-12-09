@@ -311,6 +311,7 @@ fun MainScreen() {
 @Composable
 private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive: Boolean) {
     val s = LocalContext.current.container.settings
+    val manualPlugs by s.manualPlugs.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<PlugConfig?>(null) }
 
     SettingsCard("WLAN-Steckdosen", Icons.Filled.Power) {
@@ -335,7 +336,7 @@ private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive
             )
         } else {
             plugs.forEach { p ->
-                PlugRow(p, offByApp = p.id in offPlugs, onEdit = { editing = p })
+                PlugRow(p, offByApp = p.id in offPlugs, manual = p.id in manualPlugs, onEdit = { editing = p })
                 HorizontalDivider()
             }
             OutlinedButton(onClick = { editing = PlugConfig(name = if (plugs.isEmpty()) "Zuhause" else "") }) {
@@ -349,7 +350,7 @@ private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive
 
 /** Eine Steckdose in der Liste, mit Testschalter und Ladetest. */
 @Composable
-private fun PlugRow(p: PlugConfig, offByApp: Boolean, onEdit: () -> Unit) {
+private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: () -> Unit) {
     val ctx = LocalContext.current
     val s = ctx.container.settings
     val scope = rememberCoroutineScope()
@@ -420,7 +421,8 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, onEdit: () -> Unit) {
                         p.type?.label,
                         p.host.takeIf { it.isNotBlank() },
                         when (state) { true -> "an"; false -> "aus"; null -> if (busy) null else "Zustand unbekannt" },
-                        "von der App ausgeschaltet".takeIf { offByApp },
+                        "von der App ausgeschaltet".takeIf { offByApp && !manual },
+                        "Handbetrieb".takeIf { manual },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -429,6 +431,18 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, onEdit: () -> Unit) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             Switch(checked = state == true, enabled = !busy, onCheckedChange = { switchTo(it) })
             IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Bearbeiten") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Handbetrieb (für andere Geräte)", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (manual) "AkkuExtend schaltet diese Steckdose nicht. Ein und aus nur mit dem Schalter oben."
+                    else "Zum Laden anderer Geräte: Die App schaltet die Steckdose dann nicht mehr selbst.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = manual, onCheckedChange = { s.setPlugManual(p.id, it) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = !busy, onClick = { chargeTest() }) { Text("Ladetest") }

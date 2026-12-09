@@ -91,7 +91,8 @@ class ChargeService : Service() {
             val s = c.settings
             combine(
                 combine(s.limit, s.resume, s.nodeId, s.rootGranted, s.alarm) { _, _, _, _, _ -> },
-                s.plugs, s.plugAlwaysOn, s.pausedUntil,
+                combine(s.plugs, s.manualPlugs) { _, _ -> },
+                s.plugAlwaysOn, s.pausedUntil,
             ) { _, _, _, _ -> }.collect { evaluate() }
         }
         // In ein anderes WLAN gewechselt: sofort prüfen, ob dort eine Steckdose wieder einzuschalten ist
@@ -186,7 +187,7 @@ class ChargeService : Service() {
         activeNode = wanted
 
         // Steckdosen nur ohne Root-Schalter
-        val plugs = if (wanted == null) s.plugs.value.filter { it.isComplete } else emptyList()
+        val plugs = if (wanted == null) s.plugs.value.filter { it.isComplete && it.id !in s.manualPlugs.value } else emptyList()
         if (plugs.isEmpty() && s.offPlugs.value.isNotEmpty()) turnPlugsBackOn(s, throttled = true)
         if (!state.isPlugged) wrongPlugs.clear()
 

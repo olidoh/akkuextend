@@ -75,6 +75,7 @@ class Settings(context: Context) {
     fun deletePlug(id: String) {
         writePlugs(_plugs.value.filterNot { it.id == id })
         setPlugOff(id, false)
+        setPlugManual(id, false)
     }
 
     private fun writePlugs(list: List<PlugConfig>) {
@@ -138,6 +139,17 @@ class Settings(context: Context) {
         _offPlugs.value = v
     }
 
+    private val _manualPlugs = MutableStateFlow(prefs.getStringSet(KEY_MANUAL_PLUGS, emptySet()).orEmpty())
+    /** Steckdosen (IDs) im Handbetrieb, z. B. um andere Geräte zu laden: Die App schaltet sie dann nie selbst. */
+    val manualPlugs: StateFlow<Set<String>> = _manualPlugs
+    fun setPlugManual(id: String, manual: Boolean) {
+        val v = if (manual) _manualPlugs.value + id else _manualPlugs.value - id
+        prefs.edit().putStringSet(KEY_MANUAL_PLUGS, v).apply()
+        _manualPlugs.value = v
+        // Im Handbetrieb gehört die Steckdose dem Nutzer, die App merkt sie sich nicht mehr zum Wiedereinschalten
+        if (manual) setPlugOff(id, false)
+    }
+
     companion object {
         const val MIN_LIMIT = 50
         const val MIN_RESUME = 10
@@ -148,6 +160,7 @@ class Settings(context: Context) {
         private const val KEY_PLUGS = "plugs"
         private const val KEY_PLUG_ALWAYS_ON = "plug_always_on"
         private const val KEY_OFF_PLUGS = "off_plugs"
+        private const val KEY_MANUAL_PLUGS = "manual_plugs"
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"
         private const val KEY_PLUG_USER = "plug_user"
