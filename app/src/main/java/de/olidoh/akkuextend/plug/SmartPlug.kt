@@ -29,13 +29,15 @@ data class PlugConfig(
     val offUrl: String = "",
     /** Geräte-ID (MAC), beim ersten Kontakt gelernt. Schützt davor, in einem fremden Netz ein anderes Gerät mit derselben IP zu schalten. */
     val mac: String = "",
+    /** Zeitpunkt der letzten Änderung (ms), für den Abgleich zwischen Geräten */
+    val updated: Long = 0L,
 ) {
     val title: String get() = name.ifBlank { type?.label ?: "Steckdose" }
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("type", type?.name ?: "")
         .put("host", host).put("user", user).put("password", password).put("device", device)
-        .put("onUrl", onUrl).put("offUrl", offUrl).put("mac", mac)
+        .put("onUrl", onUrl).put("offUrl", offUrl).put("mac", mac).put("updated", updated)
 
     companion object {
         fun fromJson(o: JSONObject) = PlugConfig(
@@ -49,6 +51,7 @@ data class PlugConfig(
             onUrl = o.optString("onUrl"),
             offUrl = o.optString("offUrl"),
             mac = o.optString("mac"),
+            updated = o.optLong("updated", 0L),
         )
 
         fun listToJson(list: List<PlugConfig>): String = JSONArray().apply { list.forEach { put(it.toJson()) } }.toString()

@@ -62,6 +62,10 @@ class Settings(context: Context) {
     /** WLAN-Steckdosen an den verschiedenen Orten */
     val plugs: StateFlow<List<PlugConfig>> = _plugs
 
+    /** Wird nach jeder Änderung an den Steckdosen aufgerufen (startet den Abgleich mit der Cloud) */
+    @Volatile var onPlugsChanged: (() -> Unit)? = null
+
+    @Synchronized
     fun savePlug(p: PlugConfig) {
         val t = p.copy(
             name = p.name.trim(), host = p.host.trim(), user = p.user.trim(), device = p.device.trim(),
@@ -69,13 +73,59 @@ class Settings(context: Context) {
         )
         val list = _plugs.value
         val i = list.indexOfFirst { it.id == t.id }
-        writePlugs(if (i < 0) list + t else list.toMutableList().also { it[i] = t })
+        if (i >= 0 && list[i] == t) return
+        val stamped = t.copy(updated = System.currentTimeMillis())
+        writePlugs(if (i < 0) list + stamped else list.toMutableList().also { it[i] = stamped })
+        onPlugsChanged?.invoke()
     }
 
+    @Synchronized
     fun deletePlug(id: String) {
         writePlugs(_plugs.value.filterNot { it.id == id })
+        setDeletedPlugs(deletedPlugs + (id to System.currentTimeMillis()))
         setPlugOff(id, false)
         setPlugManual(id, false)
+        onPlugsChanged?.invoke()
+    }
+
+    /** Gelöschte Steckdosen (ID → Zeitpunkt), damit der Abgleich sie nicht von einem anderen Gerät zurückholt */
+    val deletedPlugs: Map<String, Long>
+        get() = runCatching {
+            val o = org.json.JSONObject(prefs.getString(KEY_DELETED_PLUGS, "{}") ?: "{}")
+            o.keys().asSequence().associateWith { o.getLong(it) }
+        }.getOrDefault(emptyMap())
+
+    private fun setDeletedPlugs(map: Map<String, Long>) {
+        // Nach 180 Tagen vergessen
+        val cut = System.currentTimeMillis() - 180L * 24 * 3600 * 1000
+        val o = org.json.JSONObject()
+        map.filterValues { it > cut }.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString(KEY_DELETED_PLUGS, o.toString()).apply()
+    }
+
+    /**
+     * Stand aus der Cloud mit dem lokalen zusammenführen und übernehmen, ohne Zeitstempel zu ändern und ohne neuen
+     * Abgleich auszulösen. Liefert den zusammengeführten Stand, der dann wieder hochgeladen wird.
+     */
+    @Synchronized
+    fun applySynced(remote: de.olidoh.akkuextend.sync.PlugSet): de.olidoh.akkuextend.sync.PlugSet {
+        val merged = de.olidoh.akkuextend.sync.PlugSet.merge(de.olidoh.akkuextend.sync.PlugSet(_plugs.value, deletedPlugs), remote)
+        val plugs = merged.plugs
+        val old = _plugs.value
+        if (plugs != old) writePlugs(plugs)
+        setDeletedPlugs(merged.deleted)
+        val ids = plugs.map { it.id }.toSet()
+        // Doppelt eingerichtete Steckdose zusammengelegt: Zustand („von der App aus“, Handbetrieb) übernehmen
+        with(de.olidoh.akkuextend.sync.PlugSet) {
+            for (gone in old.filter { it.id !in ids }) {
+                val keep = plugs.firstOrNull { it.sameDevice(gone) } ?: continue
+                if (gone.id in _offPlugs.value) setPlugOff(keep.id, true)
+                if (gone.id in _manualPlugs.value) setPlugManual(keep.id, true)
+            }
+        }
+        _offPlugs.value.filter { it !in ids }.forEach { setPlugOff(it, false) }
+        _manualPlugs.value.filter { it !in ids }.forEach { setPlugManual(it, false) }
+        return merged
     }
 
     private fun writePlugs(list: List<PlugConfig>) {
@@ -161,6 +211,7 @@ class Settings(context: Context) {
         private const val KEY_PLUG_ALWAYS_ON = "plug_always_on"
         private const val KEY_OFF_PLUGS = "off_plugs"
         private const val KEY_MANUAL_PLUGS = "manual_plugs"
+        private const val KEY_DELETED_PLUGS = "deleted_plugs"
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"
         private const val KEY_PLUG_USER = "plug_user"

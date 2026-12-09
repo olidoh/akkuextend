@@ -278,6 +278,8 @@ fun MainScreen() {
 
             PlugsCard(plugs, offPlugs, rootActive = node != null)
 
+            SyncCard()
+
             SettingsCard("Akkuschutz des Systems", Icons.Filled.Shield) {
                 Text(systemChargeTip(), style = MaterialTheme.typography.bodyMedium)
                 Text(
@@ -547,7 +549,7 @@ private fun PlugEditor(saved: PlugConfig, isNew: Boolean, onSave: (PlugConfig) -
 }
 
 @Composable
-private fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+internal fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
@@ -642,7 +644,7 @@ private fun BatteryCard(state: BatteryState?, limit: Int, enabled: Boolean, paus
 }
 
 @Composable
-private fun SettingsCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

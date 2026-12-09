@@ -61,6 +61,8 @@ class AppContainer(val context: Context) {
             CoroutineExceptionHandler { _, e -> android.util.Log.e("akkuextend", "Hintergrundfehler", e) }
     )
     val settings = Settings(context)
+    /** Abgleich der Steckdosen zwischen den Geräten */
+    val sync = de.olidoh.akkuextend.sync.PlugSync(context, settings, scope)
     val charge = ChargeController()
     /** Letzter bekannter Akkustand */
     val battery = MutableStateFlow<BatteryState?>(null)

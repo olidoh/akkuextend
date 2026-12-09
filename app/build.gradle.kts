@@ -35,6 +35,14 @@ android {
         targetSdk = 36
         versionCode = prop("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "0.1.${prop("VERSION_CODE") ?: "0"}"
+
+        // Anmeldung bei OneDrive und Dropbox (AppAuth), Umleitungs-URI de.olidoh.akkuextend://auth
+        manifestPlaceholders["appAuthRedirectScheme"] = "de.olidoh.akkuextend"
+        // App-IDs sind nicht geheim. Überschreibbar mit den GitHub-Variablen MS_CLIENT_ID und DROPBOX_APP_KEY.
+        val msClientId = prop("MS_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: ""
+        val dropboxKey = prop("DROPBOX_APP_KEY")?.takeIf { it.isNotBlank() } ?: ""
+        buildConfigField("String", "MS_CLIENT_ID", "\"$msClientId\"")
+        buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxKey\"")
     }
 
     val releaseStore = prop("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -83,4 +91,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Abgleich der Steckdosen (OneDrive, Dropbox, Nextcloud, Synology), wie in re.list
+    implementation("net.openid:appauth:0.11.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

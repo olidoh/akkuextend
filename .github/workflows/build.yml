@@ -35,6 +35,8 @@ jobs:
       - name: Bauen
         env:
           VERSION_CODE: ${{ github.run_number }}
+          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+          DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
           SIGNING_KEY_ALIAS: akkuextend

@@ -103,6 +103,7 @@ class ChargeService : Service() {
                     plugAttempts.clear()
                     alwaysOnChecks.clear()
                     herePlugs = null
+                    c.sync.syncIfDue(30 * 60_000L)
                     evaluate()
                 }
             }
