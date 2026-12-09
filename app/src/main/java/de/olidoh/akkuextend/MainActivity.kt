@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun importFrom(intent: Intent?) {
-        val uri = when (intent?.action) {
+        if (intent == null) return
+        val uri = when (intent.action) {
             Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
             Intent.ACTION_VIEW -> intent.data
             else -> null
