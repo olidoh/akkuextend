@@ -37,6 +37,14 @@ class AkkuApp : Application() {
                 description = "Hinweis beim Betreten eines WLANs, wenn AkkuExtend aus ist und der Akku niedrig"
             }
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHOOSE_CHANNEL, "Steckdose wählen", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Beim Einstecken kurz fragen, an welcher Steckdose das Handy lädt (wenn mehrere im WLAN erreichbar sind)"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+        )
         de.olidoh.akkuextend.remind.OffReminder.register(this)
         nm.createNotificationChannel(
             NotificationChannel(ALARM_CHANNEL, "Ladelimit erreicht", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -51,6 +59,7 @@ class AkkuApp : Application() {
         const val ALARM_CHANNEL = "alarm"
         const val QUIET_CHANNEL = "quiet"
         const val HINT_CHANNEL = "hint"
+        const val CHOOSE_CHANNEL = "choose"
     }
 }
 

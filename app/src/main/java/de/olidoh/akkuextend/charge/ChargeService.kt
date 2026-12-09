@@ -58,6 +58,9 @@ class ChargeService : Service() {
     /** Letzte Prüfung je Steckdose für „unter dem Wiedereinschaltwert immer einschalten“ */
     private val alwaysOnChecks = mutableMapOf<String, Long>()
     private var plugError: String? = null
+    /** Beim Einstecken gewählte Steckdose (gilt bis zum Abstecken) */
+    @Volatile private var chosenPlug: String? = null
+    private var wasPlugged: Boolean? = null
     /** Steckdosen, die im aktuellen WLAN erreichbar sind (null = noch nicht geprüft) */
     private var herePlugs: Set<String>? = null
     private var herePlugsFor: List<PlugConfig>? = null
@@ -122,6 +125,11 @@ class ChargeService : Service() {
         if (!c.settings.enabled.value) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_CHOOSE) {
+            chosenPlug = intent.getStringExtra(EXTRA_PLUG)
+            getSystemService(NotificationManager::class.java).cancel(CHOOSE_ID)
+            evaluate()
         }
         return START_STICKY
     }
@@ -191,6 +199,17 @@ class ChargeService : Service() {
         val plugs = if (wanted == null) s.plugs.value.filter { it.isComplete && it.id !in s.manualPlugs.value } else emptyList()
         if (plugs.isEmpty() && s.offPlugs.value.isNotEmpty()) turnPlugsBackOn(s, throttled = true)
         if (!state.isPlugged) wrongPlugs.clear()
+        // Eingesteckt: bei mehreren Steckdosen im WLAN kurz fragen, welche es ist; abgesteckt: Wahl vergessen
+        val plugged = state.isPlugged
+        if (wasPlugged != plugged) {
+            if (!plugged) {
+                chosenPlug = null
+                getSystemService(NotificationManager::class.java).cancel(CHOOSE_ID)
+            } else if (wasPlugged == false && plugs.isNotEmpty() && state.level < limit) {
+                askForPlug(plugs)
+            }
+            wasPlugged = plugged
+        }
 
         quietStatus = false
         val text = when {
@@ -234,6 +253,33 @@ class ChargeService : Service() {
             lastText = full
             getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, quietStatus))
         }
+    }
+
+    /**
+     * Meldung „An welcher Steckdose lädt das Handy?“ mit einem Knopf je erreichbarer Steckdose (höchstens drei),
+     * 30 Sekunden lang. Wird nichts gewählt, gilt die normale Erkennung beim Limit.
+     */
+    private suspend fun askForPlug(plugs: List<PlugConfig>) {
+        val reachable = reachablePlugs(plugs)
+        val here = plugs.filter { it.id in reachable }
+        if (here.size < 2) return
+        val b = NotificationCompat.Builder(this, AkkuApp.CHOOSE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_battery)
+            .setContentTitle("An welcher Steckdose lädt das Handy?")
+            .setContentText("Ohne Auswahl findet AkkuExtend sie beim Limit selbst heraus.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setTimeoutAfter(CHOOSE_TIMEOUT_MS)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+        // Zuletzt benutzte zuerst
+        val last = c.settings.lastPlug
+        here.sortedBy { if (it.id == last) 0 else 1 }.take(3).forEachIndexed { i, p ->
+            val intent = Intent(this, ChargeService::class.java).setAction(ACTION_CHOOSE).putExtra(EXTRA_PLUG, p.id)
+            val pi = PendingIntent.getService(this, 100 + i, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            b.addAction(0, p.title, pi)
+        }
+        getSystemService(NotificationManager::class.java).notify(CHOOSE_ID, b.build())
     }
 
     /**
@@ -285,7 +331,9 @@ class ChargeService : Service() {
         var switchedNow: PlugConfig? = null
         if (state.level >= limit && state.isPlugged) {
             plugError = null
-            for (p in plugs) {
+            // Erst die gewählte, dann die zuletzt benutzte Steckdose, dann die übrigen
+            val order = plugs.sortedBy { when (it.id) { chosenPlug -> 0; s.lastPlug -> 1; else -> 2 } }
+            for (p in order) {
                 if (p.id in s.offPlugs.value || p.id in wrongPlugs || !mayTry(p.id)) continue
                 if (!verify(p)) continue
                 when (val r = SmartPlug.set(p, on = false)) {
@@ -303,6 +351,7 @@ class ChargeService : Service() {
                     continue
                 }
                 switchedNow = p
+                s.lastPlug = p.id
                 break
             }
         }
@@ -314,7 +363,8 @@ class ChargeService : Service() {
         val here = reachablePlugs(plugs) + listOfNotNull(switchedNow?.id)
         val offIds = s.offPlugs.value
         val hereOff = plugs.filter { it.id in here && it.id in offIds }
-        val hereNames = plugs.filter { it.id in here }.joinToString { it.title }
+        val hereNames = plugs.firstOrNull { it.id == chosenPlug && it.id in here }?.title
+            ?: plugs.filter { it.id in here }.joinToString { it.title }
         quietStatus = here.isEmpty() && !(state.isPlugged && state.level >= limit)
         return when {
             switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
@@ -414,6 +464,10 @@ class ChargeService : Service() {
     companion object {
         private const val STATUS_ID = 1
         private const val ALARM_ID = 2
+        private const val CHOOSE_ID = 3
+        private const val CHOOSE_TIMEOUT_MS = 30_000L
+        private const val ACTION_CHOOSE = "de.olidoh.akkuextend.CHOOSE_PLUG"
+        private const val EXTRA_PLUG = "plug"
         private const val RETRY_MS = 60_000L
         private const val CHECK_DELAY_MS = 8_000L
         private const val ALWAYS_ON_INTERVAL_MS = 5 * 60_000L

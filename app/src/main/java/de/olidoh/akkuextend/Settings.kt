@@ -118,6 +118,11 @@ class Settings(context: Context) {
         return added to updated
     }
 
+    /** Steckdose, an der das Handy zuletzt nachweislich geladen hat; wird beim Limit zuerst geschaltet */
+    var lastPlug: String?
+        get() = prefs.getString(KEY_LAST_PLUG, null)
+        set(v) = prefs.edit().putString(KEY_LAST_PLUG, v).apply()
+
     /** Gelöschte Steckdosen (ID → Zeitpunkt), damit der Abgleich sie nicht von einem anderen Gerät zurückholt */
     val deletedPlugs: Map<String, Long>
         get() = runCatching {
@@ -242,6 +247,7 @@ class Settings(context: Context) {
         private const val KEY_OFF_PLUGS = "off_plugs"
         private const val KEY_MANUAL_PLUGS = "manual_plugs"
         private const val KEY_DELETED_PLUGS = "deleted_plugs"
+        private const val KEY_LAST_PLUG = "last_plug"
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"
         private const val KEY_PLUG_USER = "plug_user"
