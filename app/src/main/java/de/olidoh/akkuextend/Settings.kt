@@ -88,6 +88,36 @@ class Settings(context: Context) {
         onPlugsChanged?.invoke()
     }
 
+    /**
+     * Importierte Steckdosen übernehmen: gleiche ID oder gleiches Gerät (Typ, Adresse, Kanal) wird ersetzt,
+     * alles andere hinzugefügt. Liefert (hinzugefügt, aktualisiert).
+     */
+    @Synchronized
+    fun importPlugs(imported: List<PlugConfig>): Pair<Int, Int> {
+        val now = System.currentTimeMillis()
+        val list = _plugs.value.toMutableList()
+        var added = 0
+        var updated = 0
+        with(de.olidoh.akkuextend.sync.PlugSet) {
+            for (p in imported) {
+                val i = list.indexOfFirst { it.id == p.id || it.sameDevice(p) }
+                if (i >= 0) {
+                    val merged = p.copy(id = list[i].id, mac = p.mac.ifBlank { list[i].mac })
+                    if (merged.copy(updated = 0) != list[i].copy(updated = 0)) { list[i] = merged.copy(updated = now); updated++ }
+                } else if (list.none { it.id == p.id }) {
+                    list += p.copy(updated = now); added++
+                }
+            }
+        }
+        if (added + updated > 0) {
+            writePlugs(list)
+            // Eine früher hier gelöschte Steckdose ist durch den Import wieder gewollt
+            setDeletedPlugs(deletedPlugs - list.map { it.id }.toSet())
+            onPlugsChanged?.invoke()
+        }
+        return added to updated
+    }
+
     /** Gelöschte Steckdosen (ID → Zeitpunkt), damit der Abgleich sie nicht von einem anderen Gerät zurückholt */
     val deletedPlugs: Map<String, Long>
         get() = runCatching {

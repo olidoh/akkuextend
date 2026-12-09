@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Nur der Export der Steckdosen zum Teilen -->
+    <cache-path name="export" path="export/" />
+</paths>

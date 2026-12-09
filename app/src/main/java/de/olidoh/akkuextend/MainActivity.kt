@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import de.olidoh.akkuextend.charge.ChargeService
 import de.olidoh.akkuextend.ui.AkkuTheme
 import de.olidoh.akkuextend.ui.MainScreen
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -41,14 +42,31 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
-    /** „Einschalten“ aus dem Hinweis */
+    /** „Einschalten“ aus dem Hinweis, oder eine geteilte bzw. geöffnete Steckdosen-Datei */
     private fun handleIntent(intent: Intent?) {
+        importFrom(intent)
         if (intent?.getBooleanExtra(EXTRA_ENABLE, false) != true) return
         intent.removeExtra(EXTRA_ENABLE)
         container.settings.setPausedUntil(0)
         container.settings.setEnabled(true)
         OffReminder.cancel(this)
         ChargeService.start(this)
+    }
+
+    private fun importFrom(intent: Intent?) {
+        val uri = when (intent?.action) {
+            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        } ?: return
+        intent.action = null
+        val c = container
+        c.scope.launch {
+            val text = de.olidoh.akkuextend.sync.PlugTransfer.import(this@MainActivity, uri, c.settings)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                android.widget.Toast.makeText(this@MainActivity, text, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     companion object {

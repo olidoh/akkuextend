@@ -312,8 +312,20 @@ fun MainScreen() {
 
 @Composable
 private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive: Boolean) {
-    val s = LocalContext.current.container.settings
+    val ctx = LocalContext.current
+    val s = ctx.container.settings
     val manualPlugs by s.manualPlugs.collectAsStateWithLifecycle()
+    var importMessage by remember { mutableStateOf<String?>(null) }
+    val importScope = rememberCoroutineScope()
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) importScope.launch {
+            importMessage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                de.olidoh.akkuextend.sync.PlugTransfer.import(ctx, uri, s)
+            }
+        }
+    }
     var editing by remember { mutableStateOf<PlugConfig?>(null) }
 
     SettingsCard("WLAN-Steckdosen", Icons.Filled.Power) {
@@ -346,6 +358,27 @@ private fun PlugsCard(plugs: List<PlugConfig>, offPlugs: Set<String>, rootActive
                 Spacer(Modifier.width(4.dp))
                 Text("Steckdose hinzufügen")
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = plugs.isNotEmpty(), onClick = {
+                    ctx.startActivity(de.olidoh.akkuextend.sync.PlugTransfer.shareIntent(ctx, plugs))
+                }) {
+                    Icon(Icons.Filled.Share, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Teilen")
+                }
+                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) {
+                    Icon(Icons.Filled.FileOpen, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Importieren")
+                }
+            }
+            Text(
+                "Teilen exportiert alle Steckdosen als Datei, auch mit Passwörtern. Auf dem anderen Gerät die Datei mit " +
+                    "AkkuExtend öffnen, an AkkuExtend teilen oder hier importieren.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            importMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
