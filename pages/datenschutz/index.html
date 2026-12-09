@@ -52,6 +52,7 @@ E-Mail: <a class="em" href="#" data-k="114.118.117.123.104.114.123.71.118.115.11
 <div class="kurz"><strong>Kurz gesagt</strong><ul>
 <li>AkkuExtend sendet keine Daten an mich oder an fremde Server.</li>
 <li>Die App spricht nur mit den WLAN-Steckdosen bzw. der FRITZ!Box oder Home-Assistant-Instanz, die Sie selbst eintragen – direkt in Ihrem Netz.</li>
+<li>Nur wenn Sie den Abgleich einschalten, legt die App Ihre Steckdosen in Ihrem eigenen Cloud-Speicher ab (OneDrive, Dropbox, Nextcloud oder Synology).</li>
 <li>Keine Werbung, kein Tracking, kein eigener Server.</li>
 </ul></div>
 
@@ -60,6 +61,15 @@ E-Mail: <a class="em" href="#" data-k="114.118.117.123.104.114.123.71.118.115.11
 
 <h2>WLAN-Steckdosen</h2>
 <p>Für jede Steckdose speichert die App die von Ihnen eingetragenen Angaben (Name, Typ, Adresse, gegebenenfalls Benutzer, Passwort bzw. Zugriffstoken, Gerätekennung wie AIN oder Entität) sowie die beim ersten Kontakt gelesene Geräte-ID (MAC-Adresse der Steckdose). Zum Schalten und Abfragen sendet die App Anfragen direkt an diese Adressen, in der Regel in Ihrem lokalen Netz. Bei Home Assistant oder einer eigenen URL geht die Anfrage an die Adresse, die Sie eingetragen haben. Die Verbindungen sind meist unverschlüsseltes HTTP, wie es die Steckdosen vorgeben; die App lässt das zu.</p>
+
+<h2>Abgleich zwischen Geräten (freiwillig)</h2>
+<p>Wenn Sie unter <em>Steckdosen abgleichen</em> ein Ziel verbinden, speichert die App die eingetragenen Steckdosen (mit allen oben genannten Angaben einschließlich Passwörtern bzw. Zugriffstoken der Steckdosen) als Datei <code>steckdosen.json</code> in Ihrem eigenen Speicher und liest sie von dort auf Ihren anderen Geräten wieder ein. Akkustand, Limit und andere Einstellungen werden nicht übertragen.</p>
+<ul>
+<li><strong>OneDrive</strong> (Microsoft): Anmeldung mit Ihrem Microsoft-Konto. Die App erhält nur Zugriff auf ihren eigenen App-Ordner <em>Apps › AkkuExtend</em> und Ihren Kontonamen. Siehe die <a href="https://privacy.microsoft.com/de-de/privacystatement">Datenschutzerklärung von Microsoft</a>.</li>
+<li><strong>Dropbox</strong>: Anmeldung mit Ihrem Dropbox-Konto. Die App erhält nur Zugriff auf ihren App-Ordner <em>Apps › AkkuExtend</em>. Siehe die <a href="https://www.dropbox.com/privacy">Datenschutzerklärung von Dropbox</a>.</li>
+<li><strong>Nextcloud oder Synology</strong>: Die App verbindet sich direkt mit dem von Ihnen eingetragenen Server. Das Passwort für den Server wird verschlüsselt (Schlüssel im Android-Keystore) auf dem Gerät gespeichert.</li>
+</ul>
+<p>Die Anmeldedaten bleiben auf Ihrem Gerät; ich erhalte keinen Zugriff auf Ihren Speicher. Mit <em>Trennen</em> meldet sich die App ab; die Datei in Ihrem Speicher können Sie jederzeit selbst löschen.</p>
 
 <h2>Root</h2>
 <p>Haben Sie Root-Rechte erteilt, schreibt die App ausschließlich in die Ladeschalter des Kernels (<code>/sys/…</code>, <code>/proc/…</code>), um das Laden ab- und wieder einzuschalten. Weitere Daten werden dabei nicht gelesen.</p>
@@ -70,7 +80,7 @@ E-Mail: <a class="em" href="#" data-k="114.118.117.123.104.114.123.71.118.115.11
 <h2>Berechtigungen</h2>
 <table>
 <tr><th>Berechtigung</th><th>Wofür</th></tr>
-<tr><td>Internet, Netzwerkstatus</td><td>WLAN-Steckdosen im Heimnetz schalten; beim Wechsel ins WLAN sofort prüfen, ob eine Steckdose wieder einzuschalten ist.</td></tr>
+<tr><td>Internet, Netzwerkstatus</td><td>WLAN-Steckdosen im Heimnetz schalten; beim Wechsel ins WLAN sofort prüfen, ob eine Steckdose wieder einzuschalten ist; auf Wunsch die Steckdosen mit Ihrem Cloud-Speicher abgleichen.</td></tr>
 <tr><td>Benachrichtigungen, Vibration</td><td>Dauerhafte Statusanzeige und Erinnerung zum Abstecken.</td></tr>
 <tr><td>Vordergrunddienst (spezielle Nutzung)</td><td>Den Akkustand auch bei ausgeschaltetem Bildschirm überwachen.</td></tr>
 <tr><td>Nach dem Start ausführen</td><td>Die Überwachung nach einem Neustart wieder starten.</td></tr>

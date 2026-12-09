@@ -43,6 +43,12 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   Außerdem zeigt die App, wo der eingebaute Akkuschutz des Herstellers zu finden ist
   (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.
 
+**Steckdosen abgleichen** zwischen mehreren Geräten über OneDrive, Dropbox (je App-Ordner `Apps/AkkuExtend`),
+Nextcloud oder Synology (WebDAV, wie in re.list): eine Datei `steckdosen.json`, Zusammenführen je Steckdose nach
+Änderungszeit, Löschungen mit Zeitstempel, Schreiben nur bei unverändertem ETag bzw. Dropbox-`rev`.
+Die App-IDs kommen aus `app/build.gradle.kts` bzw. den GitHub-Variablen `MS_CLIENT_ID` und `DROPBOX_APP_KEY`;
+Umleitungs-URI für beide: `de.olidoh.akkuextend://auth`.
+
 **Pausieren** (1/3/8/24 h) gibt das Laden vorübergehend frei. Ist die App ausgeschaltet, meldet sie sich beim Betreten
 eines WLANs, wenn der Akku unter dem eingestellten Wert liegt (Standard 40 %).
 

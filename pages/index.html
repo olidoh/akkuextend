@@ -69,6 +69,16 @@ footer a{color:var(--grau)}
 <h3>Handbetrieb für andere Geräte</h3>
 <p>Wollen Sie an einer Steckdose etwas anderes laden, schalten Sie bei ihr <strong>Handbetrieb</strong> ein. AkkuExtend schaltet sie dann nie selbst; mit dem Schalter in der Liste schalten Sie sie von Hand ein und aus. Ist der Handbetrieb wieder aus, übernimmt die App die Steckdose wie gewohnt.</p>
 
+<h3>Steckdosen zwischen Geräten abgleichen</h3>
+<p>Nutzen Sie AkkuExtend auf mehreren Geräten (z. B. Handy und Tablet), richten Sie die Steckdosen nur einmal ein: Unter <strong>Steckdosen abgleichen</strong> verbinden Sie auf jedem Gerät denselben Speicher, <strong>OneDrive</strong>, <strong>Dropbox</strong>, <strong>Nextcloud</strong> oder <strong>Synology NAS</strong>. Neue, geänderte und gelöschte Steckdosen erscheinen dann auch auf den anderen Geräten. Abgeglichen wird beim Öffnen der App, kurz nach jeder Änderung, beim Wechsel ins WLAN (höchstens alle 30 Minuten) und mit <strong>Jetzt abgleichen</strong>.</p>
+<ul>
+<li>Die Datei <code>steckdosen.json</code> liegt im Ordner <em>Apps › AkkuExtend</em> Ihres Speichers.</li>
+<li>Nextcloud: Serveradresse, Benutzername und ein App-Passwort (Nextcloud › Einstellungen › Sicherheit).</li>
+<li>Synology: Paket „WebDAV Server“ mit HTTPS (Port 5006), Adresse samt freigegebenem Ordner, z. B. <code>nas.example.de:5006/home</code>, mit gültigem Zertifikat.</li>
+<li>Abgeglichen werden nur die Steckdosen, nicht Limit, Handbetrieb oder andere Einstellungen; die hat jedes Gerät für sich.</li>
+<li>Haben Sie dieselbe Steckdose (gleicher Typ und gleiche Adresse) auf zwei Geräten schon getrennt eingerichtet, behält die App sie beim ersten Abgleich nur einmal.</li>
+</ul>
+
 <h3>Mehrere Orte und Geräte</h3>
 <p>Für jeden Ort (Zuhause, Büro …) legen Sie eine eigene Steckdose mit ihrer IP-Adresse an, auch mehrere im selben WLAN. Die App nimmt automatisch die, die gerade erreichbar ist und an der das Handy hängt. Bei Shelly, Tasmota und myStrom merkt sie sich beim ersten Kontakt die Geräte-ID (MAC), damit in einem fremden Netz nie ein anderes Gerät mit derselben IP geschaltet wird. Nutzen Sie AkkuExtend auf Handy und Tablet, richten Sie die Steckdosen auf beiden Geräten ein; am besten hat jedes Gerät seine eigene Steckdose.</p>
 
