@@ -87,7 +87,7 @@ class PlugSync(context: Context, private val settings: Settings, private val sco
         "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
         "https://login.microsoftonline.com/common/oauth2/v2.0/token",
         scope = "Files.ReadWrite.AppFolder offline_access User.Read",
-        extraParams = mapOf("prompt" to "select_account"),
+        prompt = "select_account",
     )
     val dropbox = OAuthAccount(
         context, "Dropbox", BuildConfig.DROPBOX_APP_KEY,

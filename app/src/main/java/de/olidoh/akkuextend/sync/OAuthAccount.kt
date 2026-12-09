@@ -28,6 +28,8 @@ class OAuthAccount(
     authorizeUrl: String,
     tokenUrl: String,
     private val scope: String?,
+    /** z. B. „select_account“; muss über setPrompt gehen, AppAuth lehnt es als Zusatzparameter ab */
+    private val prompt: String? = null,
     private val extraParams: Map<String, String> = emptyMap(),
 ) {
     private val prefs = context.getSharedPreferences("auth_$name", Context.MODE_PRIVATE)
@@ -48,6 +50,7 @@ class OAuthAccount(
     fun signInIntent(): Intent {
         val b = AuthorizationRequest.Builder(config, clientId, ResponseTypeValues.CODE, Uri.parse(REDIRECT_URI))
         scope?.let { b.setScope(it) }
+        prompt?.let { b.setPrompt(it) }
         if (extraParams.isNotEmpty()) b.setAdditionalParameters(extraParams)
         return service.getAuthorizationRequestIntent(b.build())
     }

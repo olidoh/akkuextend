@@ -98,8 +98,10 @@ internal fun SyncCard() {
                                 message = null
                                 if (oauth == null) webDavFor = p
                                 else {
-                                    signingIn = p
-                                    launcher.launch(oauth.signInIntent())
+                                    // Fehler beim Start der Anmeldung anzeigen statt die App zu beenden
+                                    runCatching { oauth.signInIntent() }
+                                        .onSuccess { signingIn = p; launcher.launch(it) }
+                                        .onFailure { message = "Anmeldung konnte nicht starten: ${it.message ?: it.javaClass.simpleName}" }
                                 }
                             },
                         ) { Text(p.label) }
