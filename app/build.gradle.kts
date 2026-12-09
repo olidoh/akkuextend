@@ -39,8 +39,9 @@ android {
         // Anmeldung bei OneDrive und Dropbox (AppAuth), Umleitungs-URI de.olidoh.akkuextend://auth
         manifestPlaceholders["appAuthRedirectScheme"] = "de.olidoh.akkuextend"
         // App-IDs sind nicht geheim. Überschreibbar mit den GitHub-Variablen MS_CLIENT_ID und DROPBOX_APP_KEY.
-        val msClientId = prop("MS_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: ""
-        val dropboxKey = prop("DROPBOX_APP_KEY")?.takeIf { it.isNotBlank() } ?: ""
+        // Microsoft-Registrierung „AkkuExtend“ (alle Kontotypen, Files.ReadWrite.AppFolder) und Dropbox-App (App-Ordner, PKCE)
+        val msClientId = prop("MS_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: "e5f20a9a-743d-47e3-95ee-e6a92e1c52af"
+        val dropboxKey = prop("DROPBOX_APP_KEY")?.takeIf { it.isNotBlank() } ?: "is6b3o7l4effney"
         buildConfigField("String", "MS_CLIENT_ID", "\"$msClientId\"")
         buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxKey\"")
     }
