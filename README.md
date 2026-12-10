@@ -43,6 +43,10 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   Außerdem zeigt die App, wo der eingebaute Akkuschutz des Herstellers zu finden ist
   (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.
 
+**Steckdose beim Einstecken wählen:** Sind im WLAN mindestens zwei Steckdosen erreichbar, fragt eine Meldung
+30 Sekunden lang, an welcher das Handy lädt (Knöpfe je Steckdose). Beim Limit wird zuerst die gewählte, sonst die
+zuletzt benutzte Steckdose geschaltet. **Teilen/Importieren** der Steckdosen als `akkuextend-steckdosen.json`.
+
 **Steckdosen abgleichen** zwischen mehreren Geräten über OneDrive, Dropbox (je App-Ordner `Apps/AkkuExtend`),
 Nextcloud oder Synology (WebDAV, wie in re.list): eine Datei `steckdosen.json`, Zusammenführen je Steckdose nach
 Änderungszeit, Löschungen mit Zeitstempel, Schreiben nur bei unverändertem ETag bzw. Dropbox-`rev`.
