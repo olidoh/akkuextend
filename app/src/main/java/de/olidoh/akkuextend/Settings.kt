@@ -53,6 +53,15 @@ class Settings(context: Context) {
     val alarm: StateFlow<Boolean> = _alarm
     fun setAlarm(v: Boolean) { prefs.edit().putBoolean(KEY_ALARM, v).apply(); _alarm.value = v }
 
+    /** Art der Erinnerung beim Limit */
+    enum class AlarmStyle(val label: String) { ALARM("Alarm"), SOUND("Ton"), VIBRATE("Vibration"), SILENT("Nur Meldung") }
+
+    private val _alarmStyle = MutableStateFlow(
+        prefs.getString(KEY_ALARM_STYLE, null)?.let { runCatching { AlarmStyle.valueOf(it) }.getOrNull() } ?: AlarmStyle.SOUND,
+    )
+    val alarmStyle: StateFlow<AlarmStyle> = _alarmStyle
+    fun setAlarmStyle(v: AlarmStyle) { prefs.edit().putString(KEY_ALARM_STYLE, v.name).apply(); _alarmStyle.value = v }
+
     private val _pausedByApp = MutableStateFlow(prefs.getBoolean(KEY_PAUSED, false))
     /** Mit Root: die App hat das Laden gerade abgeschaltet */
     val pausedByApp: StateFlow<Boolean> = _pausedByApp
@@ -262,6 +271,7 @@ class Settings(context: Context) {
         private const val KEY_NODE = "node"
         private const val KEY_FOUND = "found_nodes"
         private const val KEY_ALARM = "alarm"
+        private const val KEY_ALARM_STYLE = "alarm_style"
         private const val KEY_PAUSED = "paused_by_app"
     }
 }

@@ -431,15 +431,24 @@ class ChargeService : Service() {
         }
         if (state.level >= limit && !alarmShown && c.settings.alarm.value) {
             alarmShown = true
-            val n = NotificationCompat.Builder(this, AkkuApp.ALARM_CHANNEL)
+            val style = c.settings.alarmStyle.value
+            val channel = when (style) {
+                de.olidoh.akkuextend.Settings.AlarmStyle.ALARM -> AkkuApp.REMIND_ALARM
+                de.olidoh.akkuextend.Settings.AlarmStyle.SOUND -> AkkuApp.REMIND_SOUND
+                de.olidoh.akkuextend.Settings.AlarmStyle.VIBRATE -> AkkuApp.REMIND_VIBRATE
+                de.olidoh.akkuextend.Settings.AlarmStyle.SILENT -> AkkuApp.REMIND_SILENT
+            }
+            val n = NotificationCompat.Builder(this, channel)
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle("Akku bei ${state.level} %")
                 .setContentText("Ladelimit erreicht. Bitte jetzt das Ladegerät abstecken.")
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setCategory(if (style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(openApp())
                 .setAutoCancel(true)
                 .build()
+            // Alarm: Ton wiederholen, bis die Meldung angetippt oder weggewischt bzw. das Handy abgesteckt wird
+            if (style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM) n.flags = n.flags or Notification.FLAG_INSISTENT
             nm.notify(ALARM_ID, n)
         }
     }

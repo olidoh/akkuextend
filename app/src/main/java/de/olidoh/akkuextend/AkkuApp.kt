@@ -46,17 +46,50 @@ class AkkuApp : Application() {
             }
         )
         de.olidoh.akkuextend.remind.OffReminder.register(this)
+        // Erinnerung beim Limit, je Art ein Kanal (Ton und Vibration lassen sich nach dem Anlegen nicht mehr ändern)
+        nm.deleteNotificationChannel("alarm")
+        val desc = "Erinnerung zum Abstecken, wenn das Limit erreicht ist und keine Steckdose geschaltet werden konnte"
         nm.createNotificationChannel(
-            NotificationChannel(ALARM_CHANNEL, "Ladelimit erreicht", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Erinnerung zum Abstecken, wenn das Ladelimit erreicht ist (ohne Root)"
+            NotificationChannel(REMIND_ALARM, "Ladelimit: Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "$desc. Wecker-Ton, wiederholt bis zum Antippen."
+                setSound(
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
                 enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(REMIND_SOUND, "Ladelimit: Ton", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "$desc. Benachrichtigungston."
+                enableVibration(false)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(REMIND_VIBRATE, "Ladelimit: Vibration", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "$desc. Nur Vibration."
+                setSound(null, null)
+                enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(REMIND_SILENT, "Ladelimit: nur Meldung", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "$desc. Nur auf dem Display, ohne Ton und Vibration."
+                setSound(null, null)
+                enableVibration(false)
             }
         )
     }
 
     companion object {
         const val STATUS_CHANNEL = "status"
-        const val ALARM_CHANNEL = "alarm"
+        const val REMIND_ALARM = "remind_alarm"
+        const val REMIND_SOUND = "remind_sound"
+        const val REMIND_VIBRATE = "remind_vibrate"
+        const val REMIND_SILENT = "remind_silent"
         const val QUIET_CHANNEL = "quiet"
         const val HINT_CHANNEL = "hint"
         const val CHOOSE_CHANNEL = "choose"

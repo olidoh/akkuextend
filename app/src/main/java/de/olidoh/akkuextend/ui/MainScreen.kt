@@ -238,21 +238,30 @@ fun MainScreen() {
                         Switch(checked = plugAlwaysOn, onCheckedChange = s::setPlugAlwaysOn)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Erinnern, falls die Steckdose nicht erreichbar ist", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text("Erinnern, wenn keine Steckdose schaltet", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Beim Limit, wenn im WLAN keine Steckdose gefunden wird oder das Handy im Mobilfunk ist.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Switch(checked = alarm, onCheckedChange = s::setAlarm)
                     }
+                    if (alarm) AlarmStylePicker()
                 } else {
                     Text("Ohne Root: Erinnerung beim Limit", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Android erlaubt normalen Apps nicht, das Laden abzuschalten. Ohne Root meldet sich die App mit Ton und " +
-                            "Vibration, sobald das Limit erreicht ist. Dauerhaft geht es mit dem Akkuschutz des Herstellers (unten).",
+                        "Android erlaubt normalen Apps nicht, das Laden abzuschalten. Ohne Root meldet sich die App, " +
+                            "sobald das Limit erreicht ist (Alarm, Ton, Vibration oder nur Meldung). Dauerhaft geht es mit dem Akkuschutz des Herstellers (unten).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Erinnerung mit Ton", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text("Erinnerung beim Limit", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(checked = alarm, onCheckedChange = s::setAlarm)
                     }
+                    if (alarm) AlarmStylePicker()
                 }
                 if (rootGranted && found.isNotEmpty()) {
                     Text("Ladeschalter", style = MaterialTheme.typography.titleSmall)
@@ -601,6 +610,29 @@ internal fun Field(label: String, value: String, secret: Boolean = false, onChan
             }
         } else null,
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Art der Erinnerung beim Limit: Alarm, Ton, Vibration oder nur Meldung */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AlarmStylePicker() {
+    val s = LocalContext.current.container.settings
+    val style by s.alarmStyle.collectAsStateWithLifecycle()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        de.olidoh.akkuextend.Settings.AlarmStyle.entries.forEach { st ->
+            FilterChip(selected = style == st, onClick = { s.setAlarmStyle(st) }, label = { Text(st.label) })
+        }
+    }
+    Text(
+        when (style) {
+            de.olidoh.akkuextend.Settings.AlarmStyle.ALARM -> "Wecker-Ton, wiederholt sich, bis Sie die Meldung antippen oder abstecken."
+            de.olidoh.akkuextend.Settings.AlarmStyle.SOUND -> "Einmal der Benachrichtigungston."
+            de.olidoh.akkuextend.Settings.AlarmStyle.VIBRATE -> "Nur Vibration, kein Ton."
+            de.olidoh.akkuextend.Settings.AlarmStyle.SILENT -> "Nur eine Meldung auf dem Display, ohne Ton und Vibration."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
