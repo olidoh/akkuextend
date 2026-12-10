@@ -101,13 +101,21 @@ footer a{color:var(--grau)}
 <tr><td>Eigene URL</td><td>Je eine Adresse zum Ein- und Ausschalten.</td></tr>
 </table>
 <p>Steckdosen, die nur „Matter“ oder die Tuya-Cloud können, lassen sich nicht direkt schalten – nur über Home Assistant.</p>
-<p>Ist keine passende Steckdose erreichbar, erinnert die App mit Ton und Vibration ans Abstecken.</p>
+<h3>Erinnerung, wenn keine Steckdose schaltet</h3>
+<p>Laden Sie in einem WLAN ohne eingerichtete Steckdose oder im Mobilfunk (LTE/5G), kann die App nichts abschalten. Mit <strong>„Erinnern, wenn keine Steckdose schaltet“</strong> (unter <em>Methode</em>) meldet sie sich beim Limit, damit Sie abstecken. Wie, wählen Sie darunter:</p>
+<ul>
+<li><strong>Alarm</strong>: Wecker-Ton mit Vibration, wiederholt sich, bis Sie die Meldung antippen, wegwischen oder abstecken.</li>
+<li><strong>Ton</strong>: einmal der Benachrichtigungston.</li>
+<li><strong>Vibration</strong>: nur Vibration, kein Ton.</li>
+<li><strong>Nur Meldung</strong>: nur auf dem Display, ohne Ton und Vibration.</li>
+</ul>
+<p>Ist „Bitte nicht stören“ an, hält Android Ton und Vibration je nach Einstellung zurück; der Alarm kommt durch, wenn dort Wecker erlaubt sind.</p>
 
 <h2>Mit Root</h2>
 <p>Unter <strong>Methode</strong> › <strong>Root prüfen</strong> sucht AkkuExtend bekannte Ladeschalter im Kernel. Wählen Sie einen aus und prüfen Sie ihn mit <strong>Testen</strong> (das Handy muss dabei laden). Danach schaltet die App das Laden beim Limit ab und beim Wiedereinschaltwert wieder an.</p>
 
 <h2>Ohne Root und ohne Steckdose</h2>
-<p>Beim Limit erinnert eine Benachrichtigung ans Abstecken. Viele Hersteller haben außerdem einen eingebauten Akkuschutz (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“); die App zeigt, wo er auf Ihrem Gerät zu finden ist.</p>
+<p>Beim Limit erinnert eine Benachrichtigung ans Abstecken, wahlweise als Alarm, mit Ton, mit Vibration oder nur als Meldung (siehe oben). Viele Hersteller haben außerdem einen eingebauten Akkuschutz (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“); die App zeigt, wo er auf Ihrem Gerät zu finden ist.</p>
 
 <h2>Pausieren und Ausschalten</h2>
 <p>Mit <strong>Pausieren</strong> setzen Sie das Limit für 1, 3, 8 oder 24 Stunden aus, z. B. vor einer Reise, um voll zu laden. Das Laden wird sofort freigegeben, ausgeschaltete Steckdosen gehen wieder an. Nach Ablauf (oder mit <strong>Fortsetzen</strong>) arbeitet die App von selbst weiter.</p>
