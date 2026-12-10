@@ -438,10 +438,24 @@ class ChargeService : Service() {
                 de.olidoh.akkuextend.Settings.AlarmStyle.VIBRATE -> AkkuApp.REMIND_VIBRATE
                 de.olidoh.akkuextend.Settings.AlarmStyle.SILENT -> AkkuApp.REMIND_SILENT
             }
+            val alarm = style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM
             val n = NotificationCompat.Builder(this, channel)
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle("Akku bei ${state.level} %")
                 .setContentText("Ladelimit erreicht. Bitte jetzt das Ladegerät abstecken.")
+                .apply {
+                    // Alarm: Display einschalten und Vollbild zeigen, wie ein Wecker
+                    if (alarm) {
+                        val full = PendingIntent.getActivity(
+                            this@ChargeService, 2,
+                            Intent(this@ChargeService, AlarmActivity::class.java)
+                                .putExtra(AlarmActivity.EXTRA_LEVEL, state.level)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                        )
+                        setFullScreenIntent(full, true)
+                    }
+                }
                 .setCategory(if (style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(openApp())
@@ -472,7 +486,7 @@ class ChargeService : Service() {
 
     companion object {
         private const val STATUS_ID = 1
-        private const val ALARM_ID = 2
+        const val ALARM_ID = 2
         private const val CHOOSE_ID = 3
         private const val CHOOSE_TIMEOUT_MS = 30_000L
         private const val ACTION_CHOOSE = "de.olidoh.akkuextend.CHOOSE_PLUG"

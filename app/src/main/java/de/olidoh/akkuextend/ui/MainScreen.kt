@@ -626,7 +626,7 @@ private fun AlarmStylePicker() {
     }
     Text(
         when (style) {
-            de.olidoh.akkuextend.Settings.AlarmStyle.ALARM -> "Wecker-Ton, wiederholt sich, bis Sie die Meldung antippen oder abstecken."
+            de.olidoh.akkuextend.Settings.AlarmStyle.ALARM -> "Schaltet das Display ein und zeigt den Alarm im Vollbild, mit Wecker-Ton, bis Sie „OK“ tippen oder abstecken."
             de.olidoh.akkuextend.Settings.AlarmStyle.SOUND -> "Einmal der Benachrichtigungston."
             de.olidoh.akkuextend.Settings.AlarmStyle.VIBRATE -> "Nur Vibration, kein Ton."
             de.olidoh.akkuextend.Settings.AlarmStyle.SILENT -> "Nur eine Meldung auf dem Display, ohne Ton und Vibration."
@@ -634,6 +634,30 @@ private fun AlarmStylePicker() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // Ab Android 14 muss der Vollbild-Alarm erlaubt sein
+    if (style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM && android.os.Build.VERSION.SDK_INT >= 34) {
+        val ctx = LocalContext.current
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        var allowed by remember { mutableStateOf(nm.canUseFullScreenIntent()) }
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lifecycle) {
+            lifecycle.currentStateFlow.collect { if (it == androidx.lifecycle.Lifecycle.State.RESUMED) allowed = nm.canUseFullScreenIntent() }
+        }
+        if (!allowed) {
+            Text(
+                "Damit sich das Display einschaltet, muss der Vollbild-Alarm in Android erlaubt sein.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            OutlinedButton(onClick = {
+                runCatching {
+                    ctx.startActivity(
+                        Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:${ctx.packageName}")),
+                    )
+                }
+            }) { Text("Vollbild-Alarm erlauben") }
+        }
+    }
 }
 
 @Composable

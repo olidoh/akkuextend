@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Nur für die Erinnerungsart „Alarm“: Display einschalten wie ein Wecker -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
         android:name=".AkkuApp"
@@ -52,6 +54,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Überwacht den Akkustand beim Laden und beendet das Laden beim eingestellten Ladelimit (Akkuschonung)." />
         </service>
+
+        <activity
+            android:name=".charge.AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
