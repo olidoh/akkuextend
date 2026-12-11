@@ -249,6 +249,19 @@ fun MainScreen() {
                         Switch(checked = alarm, onCheckedChange = s::setAlarm)
                     }
                     if (alarm) AlarmStylePicker()
+                    val otherCharger by s.otherCharger.collectAsStateWithLifecycle()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Anderes Ladegerät (dieses Mal)", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (otherCharger) "Keine Steckdose wird geschaltet, beim Limit kommt nur die Erinnerung. Gilt bis zum Abstecken."
+                                else "Lädt das Handy gerade nicht an einer WLAN-Steckdose? Dann einschalten: keine Steckdose prüfen, nur erinnern. Gilt bis zum Abstecken.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = otherCharger, enabled = battery?.isPlugged == true, onCheckedChange = { s.otherCharger.value = it })
+                    }
                 } else {
                     Text("Ohne Root: Erinnerung beim Limit", style = MaterialTheme.typography.bodyLarge)
                     Text(

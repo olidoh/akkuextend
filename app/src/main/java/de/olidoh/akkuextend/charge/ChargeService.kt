@@ -94,7 +94,7 @@ class ChargeService : Service() {
             val s = c.settings
             combine(
                 combine(s.limit, s.resume, s.nodeId, s.rootGranted, s.alarm) { _, _, _, _, _ -> },
-                combine(s.plugs, s.manualPlugs) { _, _ -> },
+                combine(s.plugs, s.manualPlugs, s.otherCharger) { _, _, _ -> },
                 s.plugAlwaysOn, s.pausedUntil,
             ) { _, _, _, _ -> }.collect { evaluate() }
         }
@@ -127,7 +127,8 @@ class ChargeService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_CHOOSE) {
-            chosenPlug = intent.getStringExtra(EXTRA_PLUG)
+            val id = intent.getStringExtra(EXTRA_PLUG)
+            if (id == NO_PLUG) c.settings.otherCharger.value = true else { chosenPlug = id; c.settings.otherCharger.value = false }
             getSystemService(NotificationManager::class.java).cancel(CHOOSE_ID)
             evaluate()
         }
@@ -204,6 +205,7 @@ class ChargeService : Service() {
         if (wasPlugged != plugged) {
             if (!plugged) {
                 chosenPlug = null
+                c.settings.otherCharger.value = false
                 getSystemService(NotificationManager::class.java).cancel(CHOOSE_ID)
             } else if (wasPlugged == false && plugs.isNotEmpty() && state.level < limit) {
                 askForPlug(plugs)
@@ -332,7 +334,7 @@ class ChargeService : Service() {
         // 2) Ausschalten: nur wenn das Handy lädt und noch keine Steckdose an diesem Ort aus ist
         var switchedNow: PlugConfig? = null
         // „Anderes Ladegerät“ gewählt: keine Steckdose schalten, nur erinnern
-        if (state.level >= limit && state.isPlugged && chosenPlug != NO_PLUG) {
+        if (state.level >= limit && state.isPlugged && !s.otherCharger.value) {
             plugError = null
             // Erst die gewählte, dann die zuletzt benutzte Steckdose, dann die übrigen
             val order = plugs.sortedBy { when (it.id) { chosenPlug -> 0; s.lastPlug -> 1; else -> 2 } }
@@ -371,8 +373,8 @@ class ChargeService : Service() {
         quietStatus = here.isEmpty() && !(state.isPlugged && state.level >= limit)
         return when {
             switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
-            chosenPlug == NO_PLUG && state.isPlugged && state.level >= limit -> "Limit erreicht: bitte abstecken (${state.level} %)"
-            chosenPlug == NO_PLUG && state.isPlugged -> "Anderes Ladegerät: Erinnerung bei $limit % · jetzt ${state.level} %"
+            s.otherCharger.value && state.isPlugged && state.level >= limit -> "Limit erreicht: bitte abstecken (${state.level} %)"
+            s.otherCharger.value && state.isPlugged -> "Anderes Ladegerät: Erinnerung bei $limit % · jetzt ${state.level} %"
             state.isPlugged && state.level >= limit && plugError != null -> plugError!!
             state.isPlugged && state.level >= limit -> "Limit erreicht, keine passende Steckdose erreichbar: bitte abstecken"
             hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"

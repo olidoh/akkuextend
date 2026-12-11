@@ -53,6 +53,12 @@ class Settings(context: Context) {
     val alarm: StateFlow<Boolean> = _alarm
     fun setAlarm(v: Boolean) { prefs.edit().putBoolean(KEY_ALARM, v).apply(); _alarm.value = v }
 
+    /**
+     * „Anderes Ladegerät“ für den laufenden Ladevorgang: keine Steckdose schalten, beim Limit nur erinnern.
+     * Nicht gespeichert; der Dienst setzt es beim Abstecken zurück.
+     */
+    val otherCharger = MutableStateFlow(false)
+
     /** Art der Erinnerung beim Limit */
     enum class AlarmStyle(val label: String) { ALARM("Alarm"), SOUND("Ton"), VIBRATE("Vibration"), SILENT("Nur Meldung") }
 
