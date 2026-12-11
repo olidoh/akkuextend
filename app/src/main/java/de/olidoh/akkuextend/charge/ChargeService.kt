@@ -262,11 +262,11 @@ class ChargeService : Service() {
     private suspend fun askForPlug(plugs: List<PlugConfig>) {
         val reachable = reachablePlugs(plugs)
         val here = plugs.filter { it.id in reachable }
-        if (here.size < 2) return
+        if (here.isEmpty()) return
         val b = NotificationCompat.Builder(this, AkkuApp.CHOOSE_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_battery)
             .setContentTitle("An welcher Steckdose lädt das Handy?")
-            .setContentText("Ohne Auswahl findet AkkuExtend sie beim Limit selbst heraus.")
+            .setContentText("Ohne Auswahl findet AkkuExtend sie beim Limit selbst heraus. Bei einem anderen Ladegerät wird nur erinnert.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setTimeoutAfter(CHOOSE_TIMEOUT_MS)
@@ -274,10 +274,12 @@ class ChargeService : Service() {
             .setOnlyAlertOnce(true)
         // Zuletzt benutzte zuerst
         val last = c.settings.lastPlug
-        here.sortedBy { if (it.id == last) 0 else 1 }.take(3).forEachIndexed { i, p ->
-            val intent = Intent(this, ChargeService::class.java).setAction(ACTION_CHOOSE).putExtra(EXTRA_PLUG, p.id)
+        // Höchstens drei Knöpfe: zwei Steckdosen (bei einer nur diese) und „Anderes Ladegerät“
+        val choices = here.sortedBy { if (it.id == last) 0 else 1 }.take(2).map { it.id to it.title } + (NO_PLUG to "Anderes Ladegerät")
+        choices.forEachIndexed { i, (id, title) ->
+            val intent = Intent(this, ChargeService::class.java).setAction(ACTION_CHOOSE).putExtra(EXTRA_PLUG, id)
             val pi = PendingIntent.getService(this, 100 + i, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            b.addAction(0, p.title, pi)
+            b.addAction(0, title, pi)
         }
         getSystemService(NotificationManager::class.java).notify(CHOOSE_ID, b.build())
     }
@@ -329,7 +331,8 @@ class ChargeService : Service() {
 
         // 2) Ausschalten: nur wenn das Handy lädt und noch keine Steckdose an diesem Ort aus ist
         var switchedNow: PlugConfig? = null
-        if (state.level >= limit && state.isPlugged) {
+        // „Anderes Ladegerät“ gewählt: keine Steckdose schalten, nur erinnern
+        if (state.level >= limit && state.isPlugged && chosenPlug != NO_PLUG) {
             plugError = null
             // Erst die gewählte, dann die zuletzt benutzte Steckdose, dann die übrigen
             val order = plugs.sortedBy { when (it.id) { chosenPlug -> 0; s.lastPlug -> 1; else -> 2 } }
@@ -368,6 +371,8 @@ class ChargeService : Service() {
         quietStatus = here.isEmpty() && !(state.isPlugged && state.level >= limit)
         return when {
             switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
+            chosenPlug == NO_PLUG && state.isPlugged && state.level >= limit -> "Limit erreicht: bitte abstecken (${state.level} %)"
+            chosenPlug == NO_PLUG && state.isPlugged -> "Anderes Ladegerät: Erinnerung bei $limit % · jetzt ${state.level} %"
             state.isPlugged && state.level >= limit && plugError != null -> plugError!!
             state.isPlugged && state.level >= limit -> "Limit erreicht, keine passende Steckdose erreichbar: bitte abstecken"
             hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"
@@ -491,6 +496,8 @@ class ChargeService : Service() {
         private const val CHOOSE_TIMEOUT_MS = 30_000L
         private const val ACTION_CHOOSE = "de.olidoh.akkuextend.CHOOSE_PLUG"
         private const val EXTRA_PLUG = "plug"
+        /** Auswahl „Anderes Ladegerät“: Das Handy hängt an keiner der Steckdosen */
+        private const val NO_PLUG = "-"
         private const val RETRY_MS = 60_000L
         private const val CHECK_DELAY_MS = 8_000L
         private const val ALWAYS_ON_INTERVAL_MS = 5 * 60_000L
