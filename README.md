@@ -44,7 +44,7 @@ Android erlaubt normalen Apps **nicht**, das Laden abzuschalten. AkkuExtend erke
   (z. B. Samsung „Akkuschutz“, Pixel „Auf 80 % begrenzen“) und öffnet die Akku-Einstellungen.
 
 **Steckdose beim Einstecken wählen:** Sind im WLAN mindestens zwei Steckdosen erreichbar, fragt eine Meldung
-30 Sekunden lang, an welcher das Handy lädt (Knöpfe je Steckdose). Beim Limit wird zuerst die gewählte, sonst die
+60 Sekunden lang, an welcher das Handy lädt (Knöpfe je Steckdose). Beim Limit wird zuerst die gewählte, sonst die
 zuletzt benutzte Steckdose geschaltet. **Teilen/Importieren** der Steckdosen als `akkuextend-steckdosen.json`.
 
 **Steckdosen abgleichen** zwischen mehreren Geräten über OneDrive, Dropbox (je App-Ordner `Apps/AkkuExtend`),

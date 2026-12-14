@@ -259,7 +259,7 @@ class ChargeService : Service() {
 
     /**
      * Meldung „An welcher Steckdose lädt das Handy?“ mit einem Knopf je erreichbarer Steckdose (höchstens drei),
-     * 30 Sekunden lang. Wird nichts gewählt, gilt die normale Erkennung beim Limit.
+     * 60 Sekunden lang. Wird nichts gewählt, gilt die normale Erkennung beim Limit.
      */
     private suspend fun askForPlug(plugs: List<PlugConfig>) {
         val reachable = reachablePlugs(plugs)
@@ -495,7 +495,7 @@ class ChargeService : Service() {
         private const val STATUS_ID = 1
         const val ALARM_ID = 2
         private const val CHOOSE_ID = 3
-        private const val CHOOSE_TIMEOUT_MS = 30_000L
+        private const val CHOOSE_TIMEOUT_MS = 60_000L
         private const val ACTION_CHOOSE = "de.olidoh.akkuextend.CHOOSE_PLUG"
         private const val EXTRA_PLUG = "plug"
         /** Auswahl „Anderes Ladegerät“: Das Handy hängt an keiner der Steckdosen */
