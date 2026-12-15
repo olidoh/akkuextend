@@ -254,13 +254,13 @@ fun MainScreen() {
                         Column(Modifier.weight(1f)) {
                             Text("Anderes Ladegerät (dieses Mal)", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                if (otherCharger) "Keine Steckdose wird geschaltet, beim Limit kommt nur die Erinnerung. Gilt bis zum Abstecken."
-                                else "Lädt das Handy gerade nicht an einer WLAN-Steckdose? Dann einschalten: keine Steckdose prüfen, nur erinnern. Gilt bis zum Abstecken.",
+                                if (otherCharger) "Keine Steckdose wird geschaltet, beim Limit kommt nur die Erinnerung. Gilt bis zum nächsten Abstecken."
+                                else "Lädt das Handy gleich oder gerade nicht an einer WLAN-Steckdose? Dann einschalten (auch schon vor dem Einstecken): keine Steckdose prüfen, nur erinnern. Gilt bis zum nächsten Abstecken.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = otherCharger, enabled = battery?.isPlugged == true, onCheckedChange = { s.otherCharger.value = it })
+                        Switch(checked = otherCharger, onCheckedChange = { s.otherCharger.value = it })
                     }
                 } else {
                     Text("Ohne Root: Erinnerung beim Limit", style = MaterialTheme.typography.bodyLarge)

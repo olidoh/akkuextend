@@ -205,9 +205,10 @@ class ChargeService : Service() {
         if (wasPlugged != plugged) {
             if (!plugged) {
                 chosenPlug = null
-                c.settings.otherCharger.value = false
+                // Nur nach echtem Abstecken zurücksetzen; vor dem Einstecken gesetzt, gilt es für den nächsten Ladevorgang
+                if (wasPlugged == true) c.settings.otherCharger.value = false
                 getSystemService(NotificationManager::class.java).cancel(CHOOSE_ID)
-            } else if (wasPlugged == false && plugs.isNotEmpty() && state.level < limit) {
+            } else if (wasPlugged == false && plugs.isNotEmpty() && state.level < limit && !s.otherCharger.value) {
                 askForPlug(plugs)
             }
             wasPlugged = plugged
