@@ -486,20 +486,44 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
                 )
             }
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Switch(checked = state == true, enabled = !busy, onCheckedChange = { switchTo(it) })
+            // Im Handbetrieb schaltet der Handbetrieb-Schalter die Steckdose, dieser ist dann gesperrt
+            Switch(checked = state == true, enabled = !busy && !manual, onCheckedChange = { switchTo(it) })
             IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Bearbeiten") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Handbetrieb (für andere Geräte)", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    if (manual) "AkkuExtend schaltet diese Steckdose nicht. Ein und aus nur mit dem Schalter oben."
-                    else "Zum Laden anderer Geräte: Die App schaltet die Steckdose dann nicht mehr selbst.",
+                    if (manual) "Steckdose ist an, AkkuExtend schaltet sie nicht. Ausschalten schaltet die Steckdose aus; beim Wiedereinschaltwert übernimmt die App wieder."
+                    else "Zum Laden anderer Geräte: schaltet die Steckdose ein, die App schaltet sie dann nicht mehr selbst.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = manual, onCheckedChange = { s.setPlugManual(p.id, it) })
+            Switch(checked = manual, enabled = !busy, onCheckedChange = { on ->
+                // Handbetrieb ein = Steckdose ein, Handbetrieb aus = Steckdose aus (dann wieder Automatik)
+                busy = true
+                message = null
+                scope.launch {
+                    if (on) s.setPlugManual(p.id, true)
+                    when (val r = SmartPlug.set(p, on)) {
+                        SmartPlug.Result.Ok -> {
+                            if (!on) {
+                                s.setPlugManual(p.id, false)
+                                // Als „von der App ausgeschaltet“ merken: beim Wiedereinschaltwert schaltet die App sie wieder ein
+                                s.setPlugOff(p.id, true)
+                            }
+                            state = SmartPlug.state(p) ?: on
+                            message = if (on) "Handbetrieb: Steckdose eingeschaltet." else "Steckdose ausgeschaltet, Automatik wieder aktiv."
+                        }
+                        is SmartPlug.Result.Error -> {
+                            if (!on) s.setPlugManual(p.id, false)
+                            message = r.message
+                        }
+                    }
+                    busy = false
+                }
+            })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = !busy, onClick = { chargeTest() }) { Text("Ladetest") }
