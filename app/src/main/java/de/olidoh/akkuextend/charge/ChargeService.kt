@@ -183,9 +183,10 @@ class ChargeService : Service() {
             }
             val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(until))
             val text = "Pausiert bis $time · jetzt ${state.level} %"
-            if (text != lastText) {
-                lastText = text
-                getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text))
+            val detail = runtimeDetail(state)
+            if ("$text|$detail" != lastText) {
+                lastText = "$text|$detail"
+                getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, detail = detail))
             }
             return
         }
@@ -258,10 +259,11 @@ class ChargeService : Service() {
                 else "Limit $limit % aktiv · jetzt ${state.level} %"
             }
         }
-        val full = "$quietStatus|$text"
+        val detail = runtimeDetail(state)
+        val full = "$quietStatus|$text|$detail"
         if (full != lastText) {
             lastText = full
-            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, quietStatus))
+            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, quietStatus, detail))
         }
     }
 
@@ -482,10 +484,18 @@ class ChargeService : Service() {
         }
     }
 
-    private fun buildStatus(text: String, quiet: Boolean = false): Notification =
+    /** Zweite Zeile der Statusmeldung: Laufzeit ohne Netzteil und grobe Restlaufzeit */
+    private fun runtimeDetail(state: BatteryState): String? {
+        val u = c.settings.unplugged.value
+        val since = Runtime.since(u, state) ?: return null
+        return listOfNotNull(since, Runtime.remaining(u, state)).joinToString(" · ")
+    }
+
+    private fun buildStatus(text: String, quiet: Boolean = false, detail: String? = null): Notification =
         NotificationCompat.Builder(this, if (quiet) AkkuApp.QUIET_CHANNEL else AkkuApp.STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_battery)
             .setContentTitle(text)
+            .apply { if (detail != null) setContentText(detail).setStyle(NotificationCompat.BigTextStyle().bigText(detail)) }
             .setPriority(if (quiet) NotificationCompat.PRIORITY_MIN else NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

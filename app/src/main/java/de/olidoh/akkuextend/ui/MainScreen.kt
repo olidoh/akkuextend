@@ -785,16 +785,8 @@ private fun RuntimeInfo(state: BatteryState) {
     }
     val u = unplugged
     val lines = mutableListOf<String>()
-    if (u != null && !state.isPlugged) {
-        val elapsed = (now - u.since).coerceAtLeast(0)
-        val drop = (u.level - state.level).coerceAtLeast(0)
-        lines += "Ohne Netzteil seit ${duration(elapsed)} (−$drop %)"
-        // Restlaufzeit erst schätzen, wenn genug Verbrauch zu sehen ist
-        if (drop >= 3 && elapsed >= 30 * 60_000L) {
-            val rest = state.level * elapsed / drop
-            lines += "Bei gleicher Nutzung noch ca. ${duration(rest)}"
-        }
-    }
+    de.olidoh.akkuextend.charge.Runtime.since(u, state, now)?.let { lines += it }
+    de.olidoh.akkuextend.charge.Runtime.remaining(u, state, now)?.let { lines += "Bei gleicher Nutzung $it" }
     lastRun?.let { r ->
         val day = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.endedAt))
         lines += "Letzte Laufzeit ohne Netzteil: ${duration(r.durationMs)} (−${r.drop} %, bis $day)"
@@ -807,16 +799,7 @@ private fun RuntimeInfo(state: BatteryState) {
     }
 }
 
-private fun duration(ms: Long): String {
-    val min = ms / 60_000
-    val h = min / 60
-    val m = min % 60
-    return when {
-        h >= 24 -> "${h / 24} T. ${h % 24} Std."
-        h > 0 -> "$h Std. $m Min."
-        else -> "$m Min."
-    }
-}
+private fun duration(ms: Long) = de.olidoh.akkuextend.charge.Runtime.duration(ms)
 
 @Composable
 internal fun SettingsCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
