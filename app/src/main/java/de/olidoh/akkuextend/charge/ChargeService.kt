@@ -61,6 +61,8 @@ class ChargeService : Service() {
     /** Beim Einstecken gewählte Steckdose (gilt bis zum Abstecken) */
     @Volatile private var chosenPlug: String? = null
     private var wasPlugged: Boolean? = null
+    /** Letzter Ladezustand für die Laufzeit ohne Netzteil */
+    private var runPlugged: Boolean? = null
     /** Steckdosen, die im aktuellen WLAN erreichbar sind (null = noch nicht geprüft) */
     private var herePlugs: Set<String>? = null
     private var herePlugsFor: List<PlugConfig>? = null
@@ -157,6 +159,11 @@ class ChargeService : Service() {
     private suspend fun evaluateLocked() {
         val s = c.settings
         val state = c.battery.value ?: return
+
+        // Laufzeit ohne Netzteil mitschreiben (auch während einer Pause)
+        if (state.isPlugged && s.unplugged.value != null) s.endUnplugged(state.level)
+        if (!state.isPlugged && s.unplugged.value == null && runPlugged == true) s.startUnplugged(state.level)
+        runPlugged = state.isPlugged
 
         // Pause: alles freigeben, nichts schalten, zum Ende der Pause automatisch weiter
         val until = s.pausedUntil.value

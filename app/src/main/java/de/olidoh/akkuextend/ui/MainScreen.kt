@@ -765,7 +765,56 @@ private fun BatteryCard(state: BatteryState?, limit: Int, enabled: Boolean, paus
                 status + (state.temperature?.let { " · %.1f °C".format(it) } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            RuntimeInfo(state)
         }
+    }
+}
+
+/** Laufzeit ohne Netzteil: seit wann, wie viel verbraucht, grobe Restlaufzeit; beim Laden die letzte Laufzeit */
+@Composable
+private fun RuntimeInfo(state: BatteryState) {
+    val s = LocalContext.current.container.settings
+    val unplugged by s.unplugged.collectAsStateWithLifecycle()
+    val lastRun by s.lastRun.collectAsStateWithLifecycle()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(unplugged) {
+        while (unplugged != null) {
+            now = System.currentTimeMillis()
+            delay(30_000)
+        }
+    }
+    val u = unplugged
+    val lines = mutableListOf<String>()
+    if (u != null && !state.isPlugged) {
+        val elapsed = (now - u.since).coerceAtLeast(0)
+        val drop = (u.level - state.level).coerceAtLeast(0)
+        lines += "Ohne Netzteil seit ${duration(elapsed)} (−$drop %)"
+        // Restlaufzeit erst schätzen, wenn genug Verbrauch zu sehen ist
+        if (drop >= 3 && elapsed >= 30 * 60_000L) {
+            val rest = state.level * elapsed / drop
+            lines += "Bei gleicher Nutzung noch ca. ${duration(rest)}"
+        }
+    }
+    lastRun?.let { r ->
+        val day = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.endedAt))
+        lines += "Letzte Laufzeit ohne Netzteil: ${duration(r.durationMs)} (−${r.drop} %, bis $day)"
+    }
+    if (u == null && lastRun == null && !state.isPlugged) {
+        lines += "Die Laufzeit ohne Netzteil wird ab dem nächsten Abstecken gezählt."
+    }
+    lines.forEach {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun duration(ms: Long): String {
+    val min = ms / 60_000
+    val h = min / 60
+    val m = min % 60
+    return when {
+        h >= 24 -> "${h / 24} T. ${h % 24} Std."
+        h > 0 -> "$h Std. $m Min."
+        else -> "$m Min."
     }
 }
 
