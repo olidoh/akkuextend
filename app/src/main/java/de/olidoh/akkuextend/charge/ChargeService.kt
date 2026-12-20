@@ -378,8 +378,8 @@ class ChargeService : Service() {
         val here = reachablePlugs(plugs) + listOfNotNull(switchedNow?.id)
         val offIds = s.offPlugs.value
         val hereOff = plugs.filter { it.id in here && it.id in offIds }
-        val hereNames = plugs.firstOrNull { it.id == chosenPlug && it.id in here }?.title
-            ?: plugs.filter { it.id in here }.joinToString { it.title }
+        val chosenName = plugs.firstOrNull { it.id == chosenPlug && it.id in here }?.title
+        val hereNames = chosenName ?: plugs.filter { it.id in here }.joinToString { it.title }
         quietStatus = here.isEmpty() && !(state.isPlugged && state.level >= limit)
         return when {
             switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
@@ -387,9 +387,13 @@ class ChargeService : Service() {
             s.otherCharger.value && state.isPlugged -> "Anderes Ladegerät: Erinnerung bei $limit % · jetzt ${state.level} %"
             state.isPlugged && state.level >= limit && plugError != null -> plugError!!
             state.isPlugged && state.level >= limit -> "Limit erreicht, keine passende Steckdose erreichbar: bitte abstecken"
+            // Lädt das Handy gerade, ist das wichtiger als eine andere, ausgeschaltete Steckdose im selben WLAN
+            state.isCharging -> listOfNotNull(
+                (chosenName?.let { "$it: lädt" } ?: "Lädt") + " bis $limit % · jetzt ${state.level} %",
+                hereOff.takeIf { it.isNotEmpty() }?.let { off -> "${off.joinToString { it.title }} aus bis $resume %" },
+            ).joinToString(" · ")
             hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"
             here.isEmpty() -> "Keine Steckdose in diesem WLAN · jetzt ${state.level} %"
-            state.isCharging -> "$hereNames: lädt bis $limit % · jetzt ${state.level} %"
             else -> "$hereNames schaltet bei $limit % ab · jetzt ${state.level} %"
         }
     }
