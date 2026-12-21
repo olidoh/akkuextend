@@ -61,6 +61,8 @@ class ChargeService : Service() {
     /** Beim Einstecken gewählte Steckdose (gilt bis zum Abstecken) */
     @Volatile private var chosenPlug: String? = null
     private var wasPlugged: Boolean? = null
+    /** Letzter Ladezustand für die Laufzeit ohne Netzteil */
+    private var runPlugged: Boolean? = null
     /** Steckdosen, die im aktuellen WLAN erreichbar sind (null = noch nicht geprüft) */
     private var herePlugs: Set<String>? = null
     private var herePlugsFor: List<PlugConfig>? = null
@@ -158,6 +160,11 @@ class ChargeService : Service() {
         val s = c.settings
         val state = c.battery.value ?: return
 
+        // Laufzeit ohne Netzteil mitschreiben (auch während einer Pause)
+        if (state.isPlugged && s.unplugged.value != null) s.endUnplugged(state.level)
+        if (!state.isPlugged && s.unplugged.value == null && runPlugged == true) s.startUnplugged(state.level)
+        runPlugged = state.isPlugged
+
         // Pause: alles freigeben, nichts schalten, zum Ende der Pause automatisch weiter
         val until = s.pausedUntil.value
         if (until > System.currentTimeMillis()) {
@@ -176,9 +183,10 @@ class ChargeService : Service() {
             }
             val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(until))
             val text = "Pausiert bis $time · jetzt ${state.level} %"
-            if (text != lastText) {
-                lastText = text
-                getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text))
+            val detail = runtimeDetail(state)
+            if ("$text|$detail" != lastText) {
+                lastText = "$text|$detail"
+                getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, detail = detail))
             }
             return
         }
@@ -251,10 +259,11 @@ class ChargeService : Service() {
                 else "Limit $limit % aktiv · jetzt ${state.level} %"
             }
         }
-        val full = "$quietStatus|$text"
+        val detail = runtimeDetail(state)
+        val full = "$quietStatus|$text|$detail"
         if (full != lastText) {
             lastText = full
-            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, quietStatus))
+            getSystemService(NotificationManager::class.java).notify(STATUS_ID, buildStatus(text, quietStatus, detail))
         }
     }
 
@@ -369,8 +378,8 @@ class ChargeService : Service() {
         val here = reachablePlugs(plugs) + listOfNotNull(switchedNow?.id)
         val offIds = s.offPlugs.value
         val hereOff = plugs.filter { it.id in here && it.id in offIds }
-        val hereNames = plugs.firstOrNull { it.id == chosenPlug && it.id in here }?.title
-            ?: plugs.filter { it.id in here }.joinToString { it.title }
+        val chosenName = plugs.firstOrNull { it.id == chosenPlug && it.id in here }?.title
+        val hereNames = chosenName ?: plugs.filter { it.id in here }.joinToString { it.title }
         quietStatus = here.isEmpty() && !(state.isPlugged && state.level >= limit)
         return when {
             switchedNow != null -> "${switchedNow.title} aus bei $limit % · wieder an ab $resume % (jetzt ${state.level} %)"
@@ -378,9 +387,13 @@ class ChargeService : Service() {
             s.otherCharger.value && state.isPlugged -> "Anderes Ladegerät: Erinnerung bei $limit % · jetzt ${state.level} %"
             state.isPlugged && state.level >= limit && plugError != null -> plugError!!
             state.isPlugged && state.level >= limit -> "Limit erreicht, keine passende Steckdose erreichbar: bitte abstecken"
+            // Lädt das Handy gerade, ist das wichtiger als eine andere, ausgeschaltete Steckdose im selben WLAN
+            state.isCharging -> listOfNotNull(
+                (chosenName?.let { "$it: lädt" } ?: "Lädt") + " bis $limit % · jetzt ${state.level} %",
+                hereOff.takeIf { it.isNotEmpty() }?.let { off -> "${off.joinToString { it.title }} aus bis $resume %" },
+            ).joinToString(" · ")
             hereOff.isNotEmpty() -> "${hereOff.joinToString { it.title }} aus · wieder an ab $resume % (jetzt ${state.level} %)"
             here.isEmpty() -> "Keine Steckdose in diesem WLAN · jetzt ${state.level} %"
-            state.isCharging -> "$hereNames: lädt bis $limit % · jetzt ${state.level} %"
             else -> "$hereNames schaltet bei $limit % ab · jetzt ${state.level} %"
         }
     }
@@ -475,10 +488,18 @@ class ChargeService : Service() {
         }
     }
 
-    private fun buildStatus(text: String, quiet: Boolean = false): Notification =
+    /** Zweite Zeile der Statusmeldung: Laufzeit ohne Netzteil und grobe Restlaufzeit */
+    private fun runtimeDetail(state: BatteryState): String? {
+        val u = c.settings.unplugged.value
+        val since = Runtime.since(u, state) ?: return null
+        return listOfNotNull(since, Runtime.remaining(u, state)).joinToString(" · ")
+    }
+
+    private fun buildStatus(text: String, quiet: Boolean = false, detail: String? = null): Notification =
         NotificationCompat.Builder(this, if (quiet) AkkuApp.QUIET_CHANNEL else AkkuApp.STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_battery)
             .setContentTitle(text)
+            .apply { if (detail != null) setContentText(detail).setStyle(NotificationCompat.BigTextStyle().bigText(detail)) }
             .setPriority(if (quiet) NotificationCompat.PRIORITY_MIN else NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
