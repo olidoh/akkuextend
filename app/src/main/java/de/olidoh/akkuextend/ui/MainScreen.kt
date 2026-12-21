@@ -414,21 +414,28 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
     var state by remember(p) { mutableStateOf<Boolean?>(null) }
     var busy by remember(p) { mutableStateOf(true) }
     var message by remember(p) { mutableStateOf<String?>(null) }
+    val resume by s.resume.collectAsStateWithLifecycle()
+    var askOff by remember(p) { mutableStateOf(false) }
 
     LaunchedEffect(p) {
         state = SmartPlug.state(p)
         busy = false
     }
 
-    fun switchTo(on: Boolean) {
+    /** [phoneOn]: beim Ausschalten merken, dass ein Handy daran hängt, dann schaltet die App sie beim Wiedereinschaltwert wieder ein. */
+    fun switchTo(on: Boolean, phoneOn: Boolean = false) {
         busy = true
         message = null
         scope.launch {
             when (val r = SmartPlug.set(p, on)) {
                 SmartPlug.Result.Ok -> {
-                    if (on) s.setPlugOff(p.id, false)
+                    s.setPlugOff(p.id, !on && phoneOn)
                     state = SmartPlug.state(p) ?: on
-                    message = if (on) "Eingeschaltet." else "Ausgeschaltet."
+                    message = when {
+                        on -> "Eingeschaltet."
+                        phoneOn -> "Ausgeschaltet. AkkuExtend schaltet die Steckdose bei $resume % wieder ein."
+                        else -> "Ausgeschaltet. Die App schaltet sie nicht von selbst wieder ein."
+                    }
                 }
                 is SmartPlug.Result.Error -> message = r.message
             }
@@ -478,7 +485,7 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
                         p.type?.label,
                         p.host.takeIf { it.isNotBlank() },
                         when (state) { true -> "an"; false -> "aus"; null -> if (busy) null else "Zustand unbekannt" },
-                        "von der App ausgeschaltet".takeIf { offByApp && !manual },
+                        "aus bis $resume %".takeIf { offByApp && !manual },
                         "Handbetrieb".takeIf { manual },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -487,7 +494,8 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
             }
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             // Im Handbetrieb schaltet der Handbetrieb-Schalter die Steckdose, dieser ist dann gesperrt
-            Switch(checked = state == true, enabled = !busy && !manual, onCheckedChange = { switchTo(it) })
+            // Beim Ausschalten fragen, ob ein Handy daran hängt (dann beim Wiedereinschaltwert wieder ein)
+            Switch(checked = state == true, enabled = !busy && !manual, onCheckedChange = { if (it) switchTo(true) else askOff = true })
             IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Bearbeiten") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -533,6 +541,28 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
             }) { Text("Zustand abfragen") }
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    if (askOff) {
+        val level = BatteryState.current(ctx)?.level
+        AlertDialog(
+            onDismissRequest = { askOff = false },
+            title = { Text("${p.title} ausschalten") },
+            text = {
+                Text(
+                    "Hängt dieses Handy an der Steckdose? Dann schaltet AkkuExtend sie wieder ein, sobald der Akku auf $resume % gesunken ist." +
+                        (if (level != null && level <= resume) "\n\nDer Akku hat jetzt nur $level %, die Steckdose würde also gleich wieder eingeschaltet." else "") +
+                        "\n\n„Nur ausschalten“: Die Steckdose bleibt aus, bis du sie selbst wieder einschaltest."
+                )
+            },
+            confirmButton = { TextButton(onClick = { askOff = false; switchTo(false, phoneOn = true) }) { Text("Bei $resume % wieder an") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { askOff = false }) { Text("Abbrechen") }
+                    TextButton(onClick = { askOff = false; switchTo(false) }) { Text("Nur ausschalten") }
+                }
+            },
+        )
     }
 }
 

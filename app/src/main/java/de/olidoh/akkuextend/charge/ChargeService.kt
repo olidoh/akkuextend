@@ -96,7 +96,7 @@ class ChargeService : Service() {
             val s = c.settings
             combine(
                 combine(s.limit, s.resume, s.nodeId, s.rootGranted, s.alarm) { _, _, _, _, _ -> },
-                combine(s.plugs, s.manualPlugs, s.otherCharger) { _, _, _ -> },
+                combine(s.plugs, s.manualPlugs, s.otherCharger, s.offPlugs) { _, _, _, _ -> },
                 s.plugAlwaysOn, s.pausedUntil,
             ) { _, _, _, _ -> }.collect { evaluate() }
         }
