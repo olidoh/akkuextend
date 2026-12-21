@@ -765,41 +765,9 @@ private fun BatteryCard(state: BatteryState?, limit: Int, enabled: Boolean, paus
                 status + (state.temperature?.let { " · %.1f °C".format(it) } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            RuntimeInfo(state)
         }
     }
 }
-
-/** Laufzeit ohne Netzteil: seit wann, wie viel verbraucht, grobe Restlaufzeit; beim Laden die letzte Laufzeit */
-@Composable
-private fun RuntimeInfo(state: BatteryState) {
-    val s = LocalContext.current.container.settings
-    val unplugged by s.unplugged.collectAsStateWithLifecycle()
-    val lastRun by s.lastRun.collectAsStateWithLifecycle()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(unplugged) {
-        while (unplugged != null) {
-            now = System.currentTimeMillis()
-            delay(30_000)
-        }
-    }
-    val u = unplugged
-    val lines = mutableListOf<String>()
-    de.olidoh.akkuextend.charge.Runtime.since(u, state, now)?.let { lines += it }
-    de.olidoh.akkuextend.charge.Runtime.remaining(u, state, now)?.let { lines += "Bei gleicher Nutzung $it" }
-    lastRun?.let { r ->
-        val day = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.endedAt))
-        lines += "Letzte Laufzeit ohne Netzteil: ${duration(r.durationMs)} (−${r.drop} %, bis $day)"
-    }
-    if (u == null && lastRun == null && !state.isPlugged) {
-        lines += "Die Laufzeit ohne Netzteil wird ab dem nächsten Abstecken gezählt."
-    }
-    lines.forEach {
-        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-private fun duration(ms: Long) = de.olidoh.akkuextend.charge.Runtime.duration(ms)
 
 @Composable
 internal fun SettingsCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {

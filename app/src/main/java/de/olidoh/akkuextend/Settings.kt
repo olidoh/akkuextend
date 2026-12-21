@@ -133,43 +133,6 @@ class Settings(context: Context) {
         return added to updated
     }
 
-    /** Laufzeit ohne Netzteil: Beginn (Zeit, Akkustand) des laufenden Abschnitts, oder null beim Laden */
-    data class Unplugged(val since: Long, val level: Int)
-    /** Abgeschlossener Abschnitt ohne Netzteil: Dauer und verbrauchte Prozent */
-    data class LastRun(val durationMs: Long, val drop: Int, val endedAt: Long)
-
-    private val _unplugged = MutableStateFlow(
-        prefs.getString(KEY_UNPLUG, null)?.split(';')?.takeIf { it.size == 2 }
-            ?.let { runCatching { Unplugged(it[0].toLong(), it[1].toInt()) }.getOrNull() },
-    )
-    val unplugged: StateFlow<Unplugged?> = _unplugged
-
-    private val _lastRun = MutableStateFlow(
-        prefs.getString(KEY_LAST_RUN, null)?.split(';')?.takeIf { it.size == 3 }
-            ?.let { runCatching { LastRun(it[0].toLong(), it[1].toInt(), it[2].toLong()) }.getOrNull() },
-    )
-    val lastRun: StateFlow<LastRun?> = _lastRun
-
-    /** Vom Netzteil getrennt */
-    fun startUnplugged(level: Int) {
-        val u = Unplugged(System.currentTimeMillis(), level)
-        prefs.edit().putString(KEY_UNPLUG, "${u.since};${u.level}").apply()
-        _unplugged.value = u
-    }
-
-    /** Wieder angesteckt: Abschnitt abschließen (nur wenn er länger als 5 Minuten war) */
-    fun endUnplugged(level: Int) {
-        val u = _unplugged.value ?: return
-        val now = System.currentTimeMillis()
-        if (now - u.since > 5 * 60_000L) {
-            val r = LastRun(now - u.since, (u.level - level).coerceAtLeast(0), now)
-            prefs.edit().putString(KEY_LAST_RUN, "${r.durationMs};${r.drop};${r.endedAt}").apply()
-            _lastRun.value = r
-        }
-        prefs.edit().remove(KEY_UNPLUG).apply()
-        _unplugged.value = null
-    }
-
     /** Steckdose, an der das Handy zuletzt nachweislich geladen hat; wird beim Limit zuerst geschaltet */
     var lastPlug: String?
         get() = prefs.getString(KEY_LAST_PLUG, null)
@@ -300,8 +263,6 @@ class Settings(context: Context) {
         private const val KEY_MANUAL_PLUGS = "manual_plugs"
         private const val KEY_DELETED_PLUGS = "deleted_plugs"
         private const val KEY_LAST_PLUG = "last_plug"
-        private const val KEY_UNPLUG = "unplug_session"
-        private const val KEY_LAST_RUN = "last_run"
         private const val KEY_PLUG_TYPE = "plug_type"
         private const val KEY_PLUG_HOST = "plug_host"
         private const val KEY_PLUG_USER = "plug_user"
