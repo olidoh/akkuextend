@@ -416,6 +416,7 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
     var message by remember(p) { mutableStateOf<String?>(null) }
     val resume by s.resume.collectAsStateWithLifecycle()
     var askOff by remember(p) { mutableStateOf(false) }
+    var askOn by remember(p) { mutableStateOf(false) }
 
     LaunchedEffect(p) {
         state = SmartPlug.state(p)
@@ -495,7 +496,12 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             // Im Handbetrieb schaltet der Handbetrieb-Schalter die Steckdose, dieser ist dann gesperrt
             // Beim Ausschalten fragen, ob ein Handy daran hängt (dann beim Wiedereinschaltwert wieder ein)
-            Switch(checked = state == true, enabled = !busy && !manual, onCheckedChange = { if (it) switchTo(true) else askOff = true })
+            Switch(checked = state == true, enabled = !busy && !manual, onCheckedChange = { on ->
+                if (!on) askOff = true
+                // Beim Einschalten fragen: sofort oder erst beim Wiedereinschaltwert (ist der schon erreicht, gleich ein)
+                else if ((BatteryState.current(ctx)?.level ?: 0) > resume) askOn = true
+                else switchTo(true)
+            })
             IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Bearbeiten") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -541,6 +547,30 @@ private fun PlugRow(p: PlugConfig, offByApp: Boolean, manual: Boolean, onEdit: (
             }) { Text("Zustand abfragen") }
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    if (askOn) {
+        AlertDialog(
+            onDismissRequest = { askOn = false },
+            title = { Text("${p.title} einschalten") },
+            text = {
+                Text(
+                    "Sofort einschalten oder erst, wenn der Akku dieses Handys auf $resume % gesunken ist?" +
+                        "\n\n„Erst bei $resume %“: Die Steckdose bleibt aus, AkkuExtend schaltet sie dann selbst ein."
+                )
+            },
+            confirmButton = { TextButton(onClick = { askOn = false; switchTo(true) }) { Text("Sofort ein") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { askOn = false }) { Text("Abbrechen") }
+                    TextButton(onClick = {
+                        askOn = false
+                        s.setPlugOff(p.id, true)
+                        message = "Bleibt aus. AkkuExtend schaltet die Steckdose bei $resume % ein."
+                    }) { Text("Erst bei $resume %") }
+                }
+            },
+        )
     }
 
     if (askOff) {
