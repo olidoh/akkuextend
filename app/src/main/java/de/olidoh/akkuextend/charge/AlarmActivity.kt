@@ -56,6 +56,8 @@ class AlarmActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ContextCompat.registerReceiver(this, unplugged, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Nach 30 Sekunden schließen, dann darf das Display wieder ausgehen (die Meldung bleibt leise stehen)
+        window.decorView.postDelayed({ if (!isFinishing) finish() }, ChargeService.ALARM_RING_MS)
         val level = intent.getIntExtra(EXTRA_LEVEL, 0)
         setContent {
             AkkuTheme {

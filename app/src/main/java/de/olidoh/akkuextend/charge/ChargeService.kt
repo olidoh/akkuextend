@@ -60,6 +60,8 @@ class ChargeService : Service() {
     private var plugError: String? = null
     /** Beim Einstecken gewählte Steckdose (gilt bis zum Abstecken) */
     @Volatile private var chosenPlug: String? = null
+    /** Lässt den Alarm nach [ALARM_RING_MS] verstummen */
+    private var alarmStop: kotlinx.coroutines.Job? = null
     private var wasPlugged: Boolean? = null
     /** Letzter Ladezustand für die Laufzeit ohne Netzteil */
     private var runPlugged: Boolean? = null
@@ -446,6 +448,8 @@ class ChargeService : Service() {
     private fun checkAlarm(state: BatteryState, limit: Int) {
         val nm = getSystemService(NotificationManager::class.java)
         if (!state.isPlugged) {
+            alarmStop?.cancel()
+            alarmStop = null
             if (alarmShown) nm.cancel(ALARM_ID)
             alarmShown = false
             return
@@ -460,10 +464,14 @@ class ChargeService : Service() {
                 de.olidoh.akkuextend.Settings.AlarmStyle.SILENT -> AkkuApp.REMIND_SILENT
             }
             val alarm = style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM
-            val n = NotificationCompat.Builder(this, channel)
+            fun base(ch: String) = NotificationCompat.Builder(this, ch)
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle("Akku bei ${state.level} %")
                 .setContentText("Ladelimit erreicht. Bitte jetzt das Ladegerät abstecken.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(openApp())
+                .setAutoCancel(true)
+            val n = base(channel)
                 .apply {
                     // Alarm: Display einschalten und Vollbild zeigen, wie ein Wecker
                     if (alarm) {
@@ -478,13 +486,20 @@ class ChargeService : Service() {
                     }
                 }
                 .setCategory(if (style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(openApp())
-                .setAutoCancel(true)
                 .build()
-            // Alarm: Ton wiederholen, bis die Meldung angetippt oder weggewischt bzw. das Handy abgesteckt wird
+            // Alarm: Ton wiederholen, bis die Meldung angetippt oder weggewischt, das Handy abgesteckt wird oder 30 s um sind
             if (style == de.olidoh.akkuextend.Settings.AlarmStyle.ALARM) n.flags = n.flags or Notification.FLAG_INSISTENT
             nm.notify(ALARM_ID, n)
+            // Alarm nach 30 Sekunden verstummen lassen: Meldung leise stehen lassen, kein Klingeln mehr
+            if (alarm) {
+                alarmStop?.cancel()
+                alarmStop = scope.launch {
+                    delay(ALARM_RING_MS)
+                    if (nm.activeNotifications.none { it.id == ALARM_ID }) return@launch
+                    nm.cancel(ALARM_ID)
+                    nm.notify(ALARM_ID, base(AkkuApp.REMIND_SILENT).setOnlyAlertOnce(true).build())
+                }
+            }
         }
     }
 
@@ -516,6 +531,8 @@ class ChargeService : Service() {
     companion object {
         private const val STATUS_ID = 1
         const val ALARM_ID = 2
+        /** So lange klingelt der Alarm höchstens */
+        const val ALARM_RING_MS = 30_000L
         private const val CHOOSE_ID = 3
         private const val CHOOSE_TIMEOUT_MS = 60_000L
         private const val ACTION_CHOOSE = "de.olidoh.akkuextend.CHOOSE_PLUG"
